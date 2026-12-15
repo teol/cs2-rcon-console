@@ -1,7 +1,7 @@
 {
-  "name": "@cs2-rcon/rcon",
+  "name": "@cs2-rcon/core",
   "version": "1.0.0",
-  "description": "Source RCON protocol client library",
+  "description": "CS2 server communication: RCON client, A2S queries, log receiver and parsers",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -16,6 +16,9 @@
     "dev": "tsc -b --watch",
     "typecheck": "tsc -b",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@cs2-rcon/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

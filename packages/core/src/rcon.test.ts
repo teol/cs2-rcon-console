@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import net from "node:net";
-import { RconClient, PacketType } from "./index.js";
+import { RconClient, PacketType } from "./rcon.js";
+import { FakeRconServer, type FakeRconServerOptions } from "./testing/fake-rcon-server.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -199,85 +200,131 @@ describe("RconClient handleData", () => {
 });
 
 // ---------------------------------------------------------------------------
-// handlePacket — routing to pending requests
+// Behaviour against a real TCP server
 // ---------------------------------------------------------------------------
 
-describe("RconClient handlePacket", () => {
+describe("RconClient over TCP", () => {
+  let server: FakeRconServer;
   let client: RconClient;
 
-  beforeEach(() => {
+  async function setup(options: FakeRconServerOptions = {}) {
+    server = await new FakeRconServer(options).start();
     client = new RconClient();
+    // A dropped connection may surface as ECONNRESET before closing
+    client.on("error", () => {});
+  }
+
+  const connect = (password = "pw") => client.connect("127.0.0.1", server.port, password);
+
+  afterEach(async () => {
+    client.disconnect();
+    await server.stop();
   });
 
-  it("resolves pending request with body for response packets", () => {
-    const pendingRequests = asAny(client).pendingRequests as Map<
-      number,
-      { resolve: Function; reject: Function }
-    >;
-    const resolve = vi.fn();
-    const reject = vi.fn();
-    pendingRequests.set(1, { resolve, reject });
+  it.each([true, false])(
+    "authenticates (empty packet before AUTH_RESPONSE: %s)",
+    async (emptyPacketBeforeAuth) => {
+      await setup({ emptyPacketBeforeAuth });
+      await connect();
+      expect(client.isConnected).toBe(true);
+      await expect(client.execute("status")).resolves.toBe("ok");
+    },
+  );
 
-    const handlePacket = (asAny(client) as { handlePacket: Function }).handlePacket.bind(client);
-    handlePacket({ id: 1, type: PacketType.RESPONSE_VALUE, body: "ok", size: 0, totalLength: 0 });
+  it.each([true, false])(
+    "rejects a wrong password (empty packet before AUTH_RESPONSE: %s)",
+    async (emptyPacketBeforeAuth) => {
+      await setup({ emptyPacketBeforeAuth });
+      await expect(connect("nope")).rejects.toThrow("Authentication failed");
+      expect(client.isConnected).toBe(false);
+      await vi.waitFor(() => expect(server.sockets.size).toBe(0));
+    },
+  );
 
-    expect(resolve).toHaveBeenCalledWith("ok");
-    expect(reject).not.toHaveBeenCalled();
-    expect(pendingRequests.has(1)).toBe(false);
+  it("reassembles a response split across several packets", async () => {
+    const chunks = ["a", "b", "c", "d", "e"].map((c) => c.repeat(4000));
+    await setup({ respond: () => chunks });
+    await connect();
+    expect(await client.execute("cvarlist")).toBe(chunks.join(""));
   });
 
-  it("resolves auth response with true on success", () => {
-    const pendingRequests = asAny(client).pendingRequests as Map<
-      number,
-      { resolve: Function; reject: Function }
-    >;
-    const resolve = vi.fn();
-    const reject = vi.fn();
-    pendingRequests.set(1, { resolve, reject });
-
-    const handlePacket = (asAny(client) as { handlePacket: Function }).handlePacket.bind(client);
-    handlePacket({ id: 1, type: PacketType.AUTH_RESPONSE, body: "", size: 0, totalLength: 0 });
-
-    expect(resolve).toHaveBeenCalledWith(true);
-    expect((asAny(client) as { authenticated: boolean }).authenticated).toBe(true);
+  it("reassembles split responses when the server ignores the terminator", async () => {
+    await setup({ echoTerminator: false, respond: () => ["first ", "second"] });
+    await connect();
+    expect(await client.execute("cvarlist")).toBe("first second");
   });
 
-  it("rejects auth response when id is -1 (matches first pending request)", () => {
-    const pendingRequests = asAny(client).pendingRequests as Map<
-      number,
-      { resolve: Function; reject: Function }
-    >;
-    const resolve = vi.fn();
-    const reject = vi.fn();
-    // The real auth request is stored under the actual request id (e.g. 1),
-    // but the server responds with id = -1 on failure.
-    pendingRequests.set(1, { resolve, reject });
-
-    const handlePacket = (asAny(client) as { handlePacket: Function }).handlePacket.bind(client);
-    handlePacket({ id: -1, type: PacketType.AUTH_RESPONSE, body: "", size: 0, totalLength: 0 });
-
-    expect(reject).toHaveBeenCalled();
-    expect(reject.mock.calls[0][0]).toBeInstanceOf(Error);
-    expect(reject.mock.calls[0][0].message).toContain("Authentication failed");
+  it("resolves with an empty string when a command has no output", async () => {
+    await setup({ respond: () => [] });
+    await connect();
+    expect(await client.execute("sv_cheats 0")).toBe("");
   });
 
-  it("emits 'response' event for every packet", () => {
-    const spy = vi.fn();
-    client.on("response", spy);
-
-    const handlePacket = (asAny(client) as { handlePacket: Function }).handlePacket.bind(client);
-    const pkt = { id: 99, type: PacketType.RESPONSE_VALUE, body: "x", size: 0, totalLength: 0 };
-    handlePacket(pkt);
-
-    expect(spy).toHaveBeenCalledWith(pkt);
+  it("keeps concurrent responses separate", async () => {
+    await setup({ respond: (cmd) => [`${cmd}:1 `, `${cmd}:2`] });
+    await connect();
+    const responses = await Promise.all([client.execute("status"), client.execute("stats")]);
+    expect(responses).toEqual(["status:1 status:2", "stats:1 stats:2"]);
   });
 
-  it("ignores packets with no matching pending request", () => {
-    const handlePacket = (asAny(client) as { handlePacket: Function }).handlePacket.bind(client);
-    // Should not throw
-    expect(() =>
-      handlePacket({ id: 42, type: PacketType.RESPONSE_VALUE, body: "", size: 0, totalLength: 0 }),
-    ).not.toThrow();
+  it("sends and receives UTF-8", async () => {
+    await setup({ respond: (cmd) => [cmd] });
+    await connect();
+    expect(await client.execute("say Zoé Привет 🎯")).toBe("say Zoé Привет 🎯");
+    expect(server.commands).toEqual(["say Zoé Привет 🎯"]);
+  });
+
+  it("decodes a UTF-8 character split across two packets", async () => {
+    const bytes = Buffer.from("Zoé");
+    await setup({ respond: () => [bytes.subarray(0, 3), bytes.subarray(3)] });
+    await connect();
+    expect(await client.execute("status")).toBe("Zoé");
+  });
+
+  it("times out when the server never answers", async () => {
+    await setup({ echoTerminator: false, respond: () => null });
+    await connect();
+    await expect(client.execute("hang", 50)).rejects.toThrow("Command timed out");
+  });
+
+  it("rejects pending commands immediately on disconnect()", async () => {
+    await setup({ echoTerminator: false, respond: () => null });
+    await connect();
+    const onDisconnect = vi.fn();
+    client.on("disconnect", onDisconnect);
+    const pending = client.execute("hang");
+    const startedAt = Date.now();
+    client.disconnect();
+    await expect(pending).rejects.toThrow("Connection closed");
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(onDisconnect).not.toHaveBeenCalled();
+  });
+
+  it("rejects an in-flight connect() on disconnect()", async () => {
+    await setup();
+    const pending = connect();
+    client.disconnect();
+    await expect(pending).rejects.toThrow("Connection closed");
+  });
+
+  it("rejects pending commands and emits 'disconnect' when the server drops", async () => {
+    await setup({ echoTerminator: false, respond: () => null });
+    await connect();
+    const onDisconnect = vi.fn();
+    client.on("disconnect", onDisconnect);
+    const pending = client.execute("hang");
+    server.dropConnections();
+    await expect(pending).rejects.toThrow("Connection closed");
+    expect(onDisconnect).toHaveBeenCalledOnce();
+    expect(client.isConnected).toBe(false);
+  });
+
+  it("is not affected by the previous socket after reconnecting", async () => {
+    await setup();
+    await connect();
+    await connect();
+    await vi.waitFor(() => expect(server.sockets.size).toBe(1));
+    expect(await client.execute("status")).toBe("ok");
   });
 });
 

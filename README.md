@@ -62,7 +62,7 @@ yarn workspace @cs2-rcon/renderer dev
 ```
 cs2-rcon-console/
 ├── packages/
-│   ├── rcon/            # @cs2-rcon/rcon  — RCON protocol client library
+│   ├── core/            # @cs2-rcon/core — RCON client, A2S queries, log receiver, parsers
 │   ├── renderer/        # @cs2-rcon/renderer — Vite + React frontend
 │   └── server/          # @cs2-rcon/server — Fastify WebSocket server
 ├── package.json         # Yarn workspaces root
@@ -172,7 +172,7 @@ The Source RCON protocol uses TCP packets with the following structure:
 | Size    | 4 bytes  | Packet size (excluding this field)          |
 | ID      | 4 bytes  | Request ID                                  |
 | Type    | 4 bytes  | 3 = Auth, 2 = Command, 0 = Response         |
-| Body    | Variable | Command or response (null-terminated ASCII) |
+| Body    | Variable | Command or response (null-terminated UTF-8) |
 | Padding | 1 byte   | Empty string terminator                     |
 
 Reference: <https://developer.valvesoftware.com/wiki/Source_RCON_Protocol>

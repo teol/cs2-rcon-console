@@ -4,13 +4,9 @@ import dns from "node:dns/promises";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebSocket from "@fastify/websocket";
-import { RconClient } from "@cs2-rcon/rcon";
-import { parseStatus, parseStats } from "./parsers.js";
-import type { ServerInfo, PlayerInfo } from "./parsers.js";
-import { queryA2SInfo } from "./a2s.js";
-import { LogReceiver } from "./log-receiver.js";
-import type { LogMessage } from "./log-receiver.js";
-import type { LogEvent } from "@cs2-rcon/shared";
+import { LogReceiver, RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
+import type { LogMessage } from "@cs2-rcon/core";
+import type { LogEvent, PlayerInfo, ServerInfo } from "@cs2-rcon/shared";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -51,6 +47,9 @@ const LOG_ADDRESS = (() => {
   }
   return raw;
 })();
+
+/** Maximum time spent unregistering the log address before closing a session. */
+const LOG_CLEANUP_TIMEOUT_MS = 2_000;
 
 const IPV4_MAPPED_PREFIX = "::ffff:";
 
@@ -151,31 +150,57 @@ export async function buildApp(logReceiver?: LogReceiver) {
     let rconPort: number | null = null;
     let logListener: ((msg: LogMessage) => void) | null = null;
     let logServerKey: string | null = null;
+    /** Bumped whenever log streaming is stopped, to cancel a pending enable. */
+    let logRequest = 0;
 
-    /** Remove the current log listener and decrement the ref count.
-     *  When the last subscriber for a server is removed, sends
-     *  `logaddress_del` to stop the game server from sending logs. */
-    function cleanupLogListener() {
+    /**
+     * Remove the current log listener and decrement the ref count.
+     * When the last subscriber for a server is removed, sends
+     * `logaddress_del` to stop the game server from sending logs.
+     *
+     * Local state is released synchronously; the returned promise settles once
+     * the game server has acknowledged, and never rejects.
+     */
+    async function stopLogStreaming(client: RconClient | null): Promise<void> {
+      logRequest++;
       if (logListener && logReceiver) {
         logReceiver.removeListener("log", logListener);
         logListener = null;
       }
-      if (logServerKey) {
-        const key = logServerKey;
-        const prevCount = logRefCounts.get(key) ?? 0;
-        if (prevCount <= 1) {
-          logRefCounts.delete(key);
-          // Last subscriber — tell the game server to stop sending logs
-          if (rcon && rcon.isConnected && logReceiver?.listening) {
-            rcon.execute(`logaddress_del "${LOG_ADDRESS}:${logReceiver.port}"`).catch((err) => {
-              console.warn(`[LOG] Failed to remove logaddress for ${key}:`, (err as Error).message);
-            });
-          }
-        } else {
-          logRefCounts.set(key, prevCount - 1);
-        }
-        logServerKey = null;
+      if (!logServerKey) return;
+
+      const key = logServerKey;
+      logServerKey = null;
+      const remaining = (logRefCounts.get(key) ?? 1) - 1;
+      if (remaining > 0) {
+        logRefCounts.set(key, remaining);
+        return;
       }
+
+      logRefCounts.delete(key);
+      if (client?.isConnected && logReceiver?.listening) {
+        try {
+          await client.execute(
+            `logaddress_del "${LOG_ADDRESS}:${logReceiver.port}"`,
+            LOG_CLEANUP_TIMEOUT_MS,
+          );
+        } catch (err) {
+          console.warn(`[LOG] Failed to remove logaddress for ${key}:`, (err as Error).message);
+        }
+      }
+    }
+
+    /**
+     * End the current session. New messages see it as closed right away, but
+     * the RCON socket stays open until log streaming has been unregistered.
+     */
+    async function closeSession(): Promise<void> {
+      const client = rcon;
+      rcon = null;
+      rconHost = null;
+      rconPort = null;
+      await stopLogStreaming(client);
+      client?.disconnect();
     }
 
     console.log("[WS] New client connected");
@@ -199,26 +224,31 @@ export async function buildApp(logReceiver?: LogReceiver) {
             });
           }
 
-          // Clean up previous log listener if switching servers
-          cleanupLogListener();
+          // Claim the session before awaiting, so that a concurrent "connect"
+          // or "disconnect" message supersedes this one.
+          const hadSession = rcon?.isConnected ?? false;
+          const previousSession = closeSession();
+          const client = new RconClient();
+          rcon = client;
 
-          // Disconnect previous connection if any
-          if (rcon) {
-            rcon.disconnect();
-          }
-
-          rcon = new RconClient();
-
-          rcon.on("disconnect", () => {
+          client.on("disconnect", () => {
+            if (rcon !== client) return;
+            void closeSession();
             send(socket, { type: "disconnected" });
           });
 
-          rcon.on("error", (err: Error) => {
+          client.on("error", (err: Error) => {
             send(socket, { type: "error", message: err.message });
           });
 
+          if (hadSession) {
+            send(socket, { type: "disconnected" });
+          }
+          await previousSession;
+          if (rcon !== client) return;
+
           try {
-            await rcon.connect(host, parseInt(port, 10), password);
+            await client.connect(host, parseInt(port, 10), password);
             rconHost = host;
             rconPort = parseInt(port, 10);
             send(socket, {
@@ -227,13 +257,13 @@ export async function buildApp(logReceiver?: LogReceiver) {
             });
             console.log(`[RCON] Connected to ${host}:${port}`);
           } catch (err) {
+            // Superseded or cancelled by the user: nothing to report
+            if (rcon !== client) return;
+            rcon = null;
             send(socket, {
               type: "error",
               message: `Connection failed: ${(err as Error).message}`,
             });
-            rcon = null;
-            rconHost = null;
-            rconPort = null;
           }
           break;
         }
@@ -273,12 +303,7 @@ export async function buildApp(logReceiver?: LogReceiver) {
         }
 
         case "disconnect": {
-          if (rcon) {
-            rcon.disconnect();
-            rcon = null;
-            rconHost = null;
-            rconPort = null;
-          }
+          void closeSession();
           send(socket, { type: "disconnected" });
           break;
         }
@@ -291,15 +316,20 @@ export async function buildApp(logReceiver?: LogReceiver) {
             });
           }
 
+          const client = rcon;
+
           try {
             // Run A2S_INFO (UDP), RCON status (for player list), and
             // RCON stats (for FPS/CPU) in parallel.  A2S provides more
             // reliable static info; if it fails we fall back to RCON.
             const [a2sResult, statusResponse, statsResponse] = await Promise.allSettled([
               rconHost ? queryA2SInfo(rconHost, rconPort!, 3000) : Promise.reject("no host"),
-              rcon.execute("status"),
-              rcon.execute("stats"),
+              client.execute("status"),
+              client.execute("stats"),
             ]);
+
+            // The session ended while waiting: this status is stale
+            if (rcon !== client) return;
 
             // Player list always comes from RCON status
             const statusValue = statusResponse.status === "fulfilled" ? statusResponse.value : "";
@@ -352,7 +382,10 @@ export async function buildApp(logReceiver?: LogReceiver) {
         case "enable_logs": {
           // Remove any pre-existing listener for this client to prevent leaks
           // when the client calls enable_logs multiple times without disabling.
-          cleanupLogListener();
+          const stopped = stopLogStreaming(rcon);
+          const request = logRequest;
+          await stopped;
+          if (request !== logRequest) return;
 
           if (!logReceiver || !logReceiver.listening) {
             return send(socket, {
@@ -370,10 +403,17 @@ export async function buildApp(logReceiver?: LogReceiver) {
             });
           }
 
+          const client = rcon;
           const targetHost = rconHost;
           const targetPort = rconPort;
           const key = logRefKey(targetHost, targetPort);
-          const isFirstSubscriber = (logRefCounts.get(key) ?? 0) === 0;
+          const subscribers = logRefCounts.get(key) ?? 0;
+          const isFirstSubscriber = subscribers === 0;
+
+          // Register before awaiting, so that a disconnect happening meanwhile
+          // releases the subscription and unregisters the log address.
+          logServerKey = key;
+          logRefCounts.set(key, subscribers + 1);
 
           try {
             // Resolve hostname → IP(s) upfront so the log listener can match
@@ -387,8 +427,10 @@ export async function buildApp(logReceiver?: LogReceiver) {
             // Only send logaddress_add when this is the first subscriber
             // for this game server, so we don't spam redundant RCON commands.
             if (isFirstSubscriber) {
-              await rcon.execute(`logaddress_add "${LOG_ADDRESS}:${logReceiver.port}"`);
+              await client.execute(`logaddress_add "${LOG_ADDRESS}:${logReceiver.port}"`);
             }
+            if (request !== logRequest) return;
+
             logListener = (logMsg: LogMessage) => {
               if (
                 allowedIps.has(normalizeIp(logMsg.sourceIp)) &&
@@ -398,8 +440,6 @@ export async function buildApp(logReceiver?: LogReceiver) {
               }
             };
             logReceiver.on("log", logListener);
-            logServerKey = key;
-            logRefCounts.set(key, (logRefCounts.get(key) ?? 0) + 1);
             send(socket, {
               type: "log_streaming",
               enabled: true,
@@ -409,6 +449,8 @@ export async function buildApp(logReceiver?: LogReceiver) {
               `[LOG] Streaming enabled for ${targetHost} (refs: ${logRefCounts.get(key)})`,
             );
           } catch (err) {
+            if (request !== logRequest) return;
+            void stopLogStreaming(client);
             send(socket, {
               type: "error",
               message: `Failed to enable log streaming: ${(err as Error).message}`,
@@ -418,7 +460,7 @@ export async function buildApp(logReceiver?: LogReceiver) {
         }
 
         case "disable_logs": {
-          cleanupLogListener();
+          void stopLogStreaming(rcon);
           send(socket, {
             type: "log_streaming",
             enabled: false,
@@ -438,13 +480,7 @@ export async function buildApp(logReceiver?: LogReceiver) {
 
     socket.on("close", () => {
       console.log("[WS] Client disconnected");
-      cleanupLogListener();
-      if (rcon) {
-        rcon.disconnect();
-        rcon = null;
-        rconHost = null;
-        rconPort = null;
-      }
+      void closeSession();
     });
   });
 
