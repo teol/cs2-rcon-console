@@ -5,7 +5,7 @@
 ```bash
 corepack enable                                  # activates the bundled Yarn 4
 yarn install                                     # install all workspace dependencies
-yarn build                                       # build every package (rcon → server → renderer)
+yarn build                                       # build every package (shared → core → server → renderer)
 yarn dev                                         # start all packages in dev/watch mode
 yarn typecheck                                   # type-check all packages
 yarn test                                        # run tests across all packages
@@ -18,11 +18,11 @@ yarn format:check                                # check formatting (CI)
 ```bash
 yarn workspace @cs2-rcon/renderer dev            # Vite dev server (HMR)
 yarn workspace @cs2-rcon/server dev              # Fastify in watch mode
-yarn workspace @cs2-rcon/rcon dev                # tsc watch for RCON lib
+yarn workspace @cs2-rcon/core dev                # tsc watch for core lib
 yarn workspace @cs2-rcon/renderer build          # build frontend only
 yarn workspace @cs2-rcon/server build            # build server only
-yarn workspace @cs2-rcon/rcon build              # build RCON lib only
-yarn workspace @cs2-rcon/rcon test               # run RCON lib tests
+yarn workspace @cs2-rcon/core build              # build core lib only
+yarn workspace @cs2-rcon/core test               # run core lib tests
 yarn workspace @cs2-rcon/server test             # run server tests
 ```
 
@@ -31,8 +31,15 @@ yarn workspace @cs2-rcon/server test             # run server tests
 ```
 cs2-rcon-console/
 ├── packages/
-│   ├── rcon/            # @cs2-rcon/rcon  — shared RCON protocol client library
-│   │   └── src/index.ts
+│   ├── core/            # @cs2-rcon/core — RCON client, A2S, log receiver, parsers (no HTTP)
+│   │   └── src/
+│   │       ├── index.ts        # public API
+│   │       ├── rcon.ts
+│   │       ├── a2s.ts
+│   │       ├── parsers.ts
+│   │       ├── log-receiver.ts
+│   │       ├── log-parser.ts
+│   │       └── testing/        # fake RCON server for tests (not built)
 │   ├── renderer/        # @cs2-rcon/renderer — Vite + React frontend
 │   │   ├── src/
 │   │   │   ├── main.tsx
@@ -45,15 +52,16 @@ cs2-rcon-console/
 │       └── src/index.ts
 ├── package.json         # workspace root (global scripts, no app code)
 ├── tsconfig.base.json   # shared TypeScript compiler options
-├── tsconfig.json        # project references (rcon, server)
+├── tsconfig.json        # project references (shared, core, server)
 └── .yarnrc.yml          # Yarn 4 config (nodeLinker: node-modules)
 ```
 
 ### Dependency graph
 
 ```
-renderer  (Vite + React, standalone — proxies /ws to server in dev)
-server    → rcon
+renderer  → shared (Vite + React — proxies /ws to server in dev)
+server    → core, shared
+core      → shared
 ```
 
 ## Conventions

@@ -2,7 +2,7 @@
   "files": [],
   "references": [
     { "path": "packages/shared" },
-    { "path": "packages/rcon" },
+    { "path": "packages/core" },
     { "path": "packages/server" }
   ]
 }
