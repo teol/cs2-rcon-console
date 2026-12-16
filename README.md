@@ -70,6 +70,18 @@ yarn start:desktop  # runs the production build
 
 The Electron binary is downloaded the first time you run one of these commands.
 
+### Windows installer
+
+CI builds the installer, installs it and starts the app for every pull request. The result is the
+`windows-installer` artifact of the "Desktop app" workflow.
+
+To prepare a release, push a tag such as `v2.1.0`: the installer gets this version and is attached
+to a draft GitHub release, which is published by hand.
+
+The installer is not signed, so Windows SmartScreen shows a warning the first time it runs.
+
+`yarn package:desktop` builds the app locally, for the current platform.
+
 ## Project structure
 
 ```

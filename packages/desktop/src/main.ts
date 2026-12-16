@@ -7,6 +7,9 @@ const APP_NAME = "CS2 RCON Console";
 const BACKGROUND_COLOR = "#0a0e14";
 const SHUTDOWN_TIMEOUT_MS = 3_000;
 
+/** The packaged app embeds the built frontend, see `electron-builder.yml`. */
+const UI_DIRECTORY = path.join(app.getAppPath(), app.isPackaged ? "ui" : "../ui/dist");
+
 /** Set by `scripts/dev.js`: the Vite dev server, which proxies to our backend. */
 const DEV_UI_URL = app.isPackaged ? undefined : process.env.DESKTOP_UI_URL;
 const DEV_BACKEND_PORT = DEV_UI_URL ? Number(process.env.DESKTOP_BACKEND_PORT) : undefined;
@@ -52,8 +55,11 @@ async function start(): Promise<void> {
   // The default menu is only useful on macOS, where it provides copy and paste
   if (app.isPackaged && process.platform !== "darwin") Menu.setApplicationMenu(null);
 
-  const portFile = path.join(app.getPath("userData"), "backend.json");
-  backend = await startBackend(portFile, DEV_BACKEND_PORT);
+  backend = await startBackend({
+    uiDirectory: UI_DIRECTORY,
+    portFile: path.join(app.getPath("userData"), "backend.json"),
+    devPort: DEV_BACKEND_PORT,
+  });
   console.log(`[APP] Backend running on ${backend.url}`);
   await createWindow(backend);
 }

@@ -12,6 +12,15 @@ export interface Backend {
   close: () => Promise<void>;
 }
 
+export interface BackendOptions {
+  /** Built frontend to serve. */
+  uiDirectory: string;
+  /** File remembering the port across launches. */
+  portFile: string;
+  /** Port imposed by `scripts/dev.js`, in which case nothing is saved. */
+  devPort?: number;
+}
+
 async function readPort(file: string): Promise<number> {
   try {
     const port: unknown = JSON.parse(await readFile(file, "utf8")).port;
@@ -29,12 +38,15 @@ async function readPort(file: string): Promise<number> {
  * The page origin includes the port, and browser storage (server history,
  * preferences) belongs to an origin. The port is therefore picked once, saved
  * in `portFile` and reused, unless another program has taken it meanwhile.
- *
- * @param devPort Port imposed by `scripts/dev.js`, in which case nothing is saved.
  */
-export async function startBackend(portFile: string, devPort?: number): Promise<Backend> {
+export async function startBackend({
+  uiDirectory,
+  portFile,
+  devPort,
+}: BackendOptions): Promise<Backend> {
   const token = randomBytes(32).toString("base64url");
-  const start = (port: number) => startServer({ host: HOST, port, auth: { type: "token", token } });
+  const start = (port: number) =>
+    startServer({ host: HOST, port, uiDirectory, auth: { type: "token", token } });
 
   const savedPort = devPort ?? (await readPort(portFile));
   const { app, url } = await start(savedPort).catch((err: NodeJS.ErrnoException) => {

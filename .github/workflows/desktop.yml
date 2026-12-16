@@ -1,0 +1,68 @@
+name: Desktop app
+
+# Pull requests: the installer is built, tried, and kept as a workflow artifact.
+# Tags such as v2.1.0: it is also attached to a draft release, to be published by hand.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Use the tag as version
+        if: github.ref_type == 'tag'
+        working-directory: packages/desktop
+        run: npm pkg set "version=$($env:GITHUB_REF_NAME.Substring(1))"
+
+      - name: Build the installer
+        run: yarn package:desktop
+
+      - name: Install and start the app
+        run: ./packages/desktop/scripts/smoke-test.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: packages/desktop/release/*-setup.exe
+          if-no-files-found: error
+
+  draft-release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: windows-installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+
+      - name: Create the draft release
+        run: gh release create "$GITHUB_REF_NAME" *-setup.exe --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

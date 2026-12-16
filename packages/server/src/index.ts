@@ -12,7 +12,7 @@ import { loadWebConfig } from "./config.js";
 
 export type { AuthConfig, AuthOptions } from "./auth.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_UI_DIRECTORY = fileURLToPath(new URL("../../ui/dist", import.meta.url));
 // DISABLED(live-logs)
 // const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
 
@@ -156,10 +156,16 @@ function logRefKey(host: string, port: number): string {
 
 export interface AppOptions extends AuthOptions {
   logReceiver?: LogReceiver;
+  /** Built frontend to serve. */
+  uiDirectory?: string;
 }
 
 /** Create and configure the Fastify app (without starting it). */
-export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
+export async function buildApp({
+  logReceiver,
+  uiDirectory = DEFAULT_UI_DIRECTORY,
+  ...authOptions
+}: AppOptions) {
   // X-Forwarded-* headers are only trusted from a reverse proxy on this machine
   const app = Fastify({ logger: false, trustProxy: "loopback" });
 
@@ -175,10 +181,7 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
   const { requireSession } = await registerAuth(app, authOptions);
 
   // Serve the built frontend
-  const uiDist = path.resolve(__dirname, "..", "..", "ui", "dist");
-  await app.register(fastifyStatic, {
-    root: uiDist,
-  });
+  await app.register(fastifyStatic, { root: uiDirectory });
 
   await app.register(fastifyWebSocket, { options: { maxPayload: MAX_MESSAGE_SIZE } });
 

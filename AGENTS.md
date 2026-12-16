@@ -10,6 +10,7 @@ yarn dev                                         # start all packages in dev/wat
 yarn typecheck                                   # type-check all packages
 yarn dev:desktop                                 # run the desktop app with hot reloading
 yarn start:desktop                               # run the desktop app from the production build
+yarn package:desktop                             # package the desktop app for the current platform
 yarn test                                        # run tests across all packages
 yarn format                                      # format everything with Prettier
 yarn format:check                                # check formatting (CI)
@@ -43,7 +44,11 @@ cs2-rcon-console/
 │   │       ├── log-parser.ts
 │   │       └── testing/        # fake RCON server for tests (not built)
 │   ├── desktop/         # @cs2-rcon/desktop — Electron app, starts the server internally
+│   │   ├── electron-builder.yml # packaging and Windows installer
+│   │   ├── vite.config.ts      # bundles the main process, server included
+│   │   ├── build/icon.png      # rendered from icon.svg
 │   │   ├── scripts/dev.js      # runs the app on top of the Vite dev server
+│   │   ├── scripts/smoke-test.ps1 # installs and starts the app in CI
 │   │   └── src/
 │   │       ├── main.ts         # windows and app lifecycle
 │   │       ├── backend.ts      # server startup: local port, token login
@@ -83,6 +88,7 @@ core      → shared
 - Frontend state and logic live in `packages/ui/src/lib` (`*.svelte.ts` classes), components only render them
 - The server sends a strict Content-Security-Policy: no inline scripts, `data:` URLs or external resources
 - Live game logs are disabled for now: the code is kept, and its entry points are commented out and marked `DISABLED(live-logs)`
+- The packaged desktop app has no `node_modules`: everything is bundled in `dist/main.js`
 - The desktop app has no preload script or IPC: the interface only talks to the server
 - WebSocket message types are defined once, in `packages/shared`
 - Backend: Fastify 5 (Node16 module resolution)

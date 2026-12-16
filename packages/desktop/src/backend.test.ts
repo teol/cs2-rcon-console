@@ -22,7 +22,7 @@ describe("startBackend", () => {
   });
 
   async function start(file = portFile) {
-    const backend = await startBackend(file);
+    const backend = await startBackend({ uiDirectory: directory, portFile: file });
     running.push(backend);
     return backend;
   }
@@ -38,6 +38,12 @@ describe("startBackend", () => {
     expect(login.status).toBe(302);
     expect(login.headers.get("set-cookie")).toContain("HttpOnly");
     expect((await fetch(`${url}/auth/token?token=guess`)).status).toBe(401);
+  });
+
+  it("serves the given frontend", async () => {
+    await writeFile(path.join(directory, "index.html"), "<h1>Hello</h1>");
+    const { url } = await start();
+    expect(await (await fetch(url)).text()).toBe("<h1>Hello</h1>");
   });
 
   it("keeps the same port across restarts, with a new token", async () => {

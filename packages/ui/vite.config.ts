@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     // The server's Content-Security-Policy does not allow data: URLs
     assetsInlineLimit: 0,
+    // Bundled packages, fonts included, still have to be credited
+    license: { fileName: "third-party-licenses.md" },
   },
   server: {
     proxy: {

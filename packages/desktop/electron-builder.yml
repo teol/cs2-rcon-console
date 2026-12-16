@@ -1,0 +1,39 @@
+appId: io.github.teol.cs2-rcon-console
+productName: CS2 RCON Console
+copyright: Copyright © teol
+
+directories:
+  buildResources: build
+  output: release
+
+# Everything is bundled by Vite: no node_modules
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - "!node_modules"
+  - from: ../ui/dist
+    to: ui
+npmRebuild: false
+
+electronLanguages: [en-US]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  # Installs for the current user, without administrator rights
+  oneClick: true
+  perMachine: false
+  artifactName: cs2-rcon-console-${version}-setup.${ext}
+
+# Only used to check the packaged app during development
+mac:
+  target: dir
+  identity: "-"
