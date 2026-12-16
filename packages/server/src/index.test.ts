@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { send, normalizeIp, resolveHostIps, type ServerMessage } from "./index.js";
+import type { ServerMessage } from "@cs2-rcon/shared";
+import { send, normalizeIp, resolveHostIps } from "./index.js";
 
 // ---------------------------------------------------------------------------
 // send() helper

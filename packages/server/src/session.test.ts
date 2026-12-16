@@ -1,8 +1,9 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogReceiver } from "@cs2-rcon/core";
+import type { ClientMessage, ServerMessage } from "@cs2-rcon/shared";
 import { FakeRconServer } from "../../core/src/testing/fake-rcon-server.js";
-import { buildApp, logRefCounts, type ClientMessage, type ServerMessage } from "./index.js";
+import { buildApp, logRefCounts } from "./index.js";
 
 const PASSWORD = "correct horse";
 const HOST = "localhost:3000";

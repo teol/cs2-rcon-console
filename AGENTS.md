@@ -5,7 +5,7 @@
 ```bash
 corepack enable                                  # activates the bundled Yarn 4
 yarn install                                     # install all workspace dependencies
-yarn build                                       # build every package (shared → core → server → renderer)
+yarn build                                       # build every package (shared → core → server → ui)
 yarn dev                                         # start all packages in dev/watch mode
 yarn typecheck                                   # type-check all packages
 yarn test                                        # run tests across all packages
@@ -16,10 +16,10 @@ yarn format:check                                # check formatting (CI)
 ### Per-workspace commands
 
 ```bash
-yarn workspace @cs2-rcon/renderer dev            # Vite dev server (HMR)
+yarn workspace @cs2-rcon/ui dev                  # Vite dev server (HMR)
 yarn workspace @cs2-rcon/server dev              # Fastify in watch mode
 yarn workspace @cs2-rcon/core dev                # tsc watch for core lib
-yarn workspace @cs2-rcon/renderer build          # build frontend only
+yarn workspace @cs2-rcon/ui build                # build frontend only
 yarn workspace @cs2-rcon/server build            # build server only
 yarn workspace @cs2-rcon/core build              # build core lib only
 yarn workspace @cs2-rcon/core test               # run core lib tests
@@ -40,13 +40,14 @@ cs2-rcon-console/
 │   │       ├── log-receiver.ts
 │   │       ├── log-parser.ts
 │   │       └── testing/        # fake RCON server for tests (not built)
-│   ├── renderer/        # @cs2-rcon/renderer — Vite + React frontend
+│   ├── shared/          # @cs2-rcon/shared — types shared by the backend and frontend
+│   ├── ui/              # @cs2-rcon/ui — Vite + Svelte frontend
 │   │   ├── src/
-│   │   │   ├── main.tsx
-│   │   │   ├── App.tsx
-│   │   │   ├── useRcon.ts
-│   │   │   ├── commands.ts
-│   │   │   └── components/
+│   │   │   ├── main.ts
+│   │   │   ├── app.css
+│   │   │   ├── components/     # Svelte components
+│   │   │   ├── lib/            # state and logic, without any markup
+│   │   │   └── testing/        # fake WebSocket for tests
 │   │   └── index.html
 │   └── server/          # @cs2-rcon/server — Fastify WebSocket server
 │       └── src/index.ts
@@ -59,7 +60,7 @@ cs2-rcon-console/
 ### Dependency graph
 
 ```
-renderer  → shared (Vite + React — proxies /ws to server in dev)
+ui        → shared (Vite + Svelte — proxies /auth and /ws to server in dev)
 server    → core, shared
 core      → shared
 ```
@@ -67,9 +68,11 @@ core      → shared
 ## Conventions
 
 - Language: TypeScript (strict mode), ESM (`"type": "module"`)
-- Runtime: Node.js ≥ 20
+- Runtime: Node.js ≥ 20.19
 - Package manager: Yarn 4 via corepack (`packageManager` field in root package.json)
-- Frontend: Vite + React 19 (bundler module resolution)
+- Frontend: Vite 8 + Svelte 5 with runes, no SvelteKit (bundler module resolution)
+- Frontend state and logic live in `packages/ui/src/lib` (`*.svelte.ts` classes), components only render them
+- WebSocket message types are defined once, in `packages/shared`
 - Backend: Fastify 5 (Node16 module resolution)
 - Workspaces use `workspace:*` protocol for internal dependencies
 - All code, comments, logs, and documentation must be in **English**
@@ -78,4 +81,4 @@ core      → shared
 
 The monorepo is designed to accommodate additional packages:
 
-- `packages/electron` — Electron shell (will consume `@cs2-rcon/renderer` + Vite)
+- `packages/desktop` — Electron shell (will start `@cs2-rcon/server` internally, with token login)

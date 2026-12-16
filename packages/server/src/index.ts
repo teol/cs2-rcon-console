@@ -6,7 +6,7 @@ import fastifyStatic from "@fastify/static";
 import fastifyWebSocket from "@fastify/websocket";
 import { LogReceiver, RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
 import type { LogMessage } from "@cs2-rcon/core";
-import type { LogEvent, PlayerInfo, ServerInfo } from "@cs2-rcon/shared";
+import type { ClientMessage, ServerInfo, ServerMessage } from "@cs2-rcon/shared";
 import { registerAuth, type AuthOptions } from "./auth.js";
 import { loadWebConfig } from "./config.js";
 
@@ -102,15 +102,6 @@ const ENV_MAP: Record<string, string> = {
   o: "Mac",
 };
 
-/** JSON messages sent from the browser to the server. */
-export interface ClientMessage {
-  type: "connect" | "command" | "disconnect" | "request_status" | "enable_logs" | "disable_logs";
-  host?: string;
-  port?: string;
-  password?: string;
-  command?: string;
-}
-
 const STRING_FIELDS = ["host", "port", "password", "command"] as const;
 
 /** Decode a browser message. Returns `null` if it is not well-formed. */
@@ -136,17 +127,6 @@ export function parsePort(value: string): number | null {
   const port = /^\d{1,5}$/.test(value) ? Number(value) : 0;
   return port >= 1 && port <= 65535 ? port : null;
 }
-
-/** JSON messages sent from the server to the browser. */
-export type ServerMessage =
-  | { type: "connected"; message: string }
-  | { type: "disconnected" }
-  | { type: "response"; command: string; body: string }
-  | { type: "error"; message: string }
-  | { type: "server_status"; server: Partial<ServerInfo> }
-  | { type: "player_list"; players: PlayerInfo[] }
-  | { type: "log_event"; event: LogEvent }
-  | { type: "log_streaming"; enabled: boolean; message: string };
 
 export function send(ws: { send: (data: string) => void }, msg: ServerMessage): void {
   ws.send(JSON.stringify(msg));
@@ -183,10 +163,10 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
 
   const { requireSession } = await registerAuth(app, authOptions);
 
-  // Serve the Vite-built renderer output
-  const rendererDist = path.resolve(__dirname, "..", "..", "renderer", "dist");
+  // Serve the built frontend
+  const uiDist = path.resolve(__dirname, "..", "..", "ui", "dist");
   await app.register(fastifyStatic, {
-    root: rendererDist,
+    root: uiDist,
   });
 
   await app.register(fastifyWebSocket, { options: { maxPayload: MAX_MESSAGE_SIZE } });

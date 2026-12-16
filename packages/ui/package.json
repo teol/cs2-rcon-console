@@ -1,0 +1,25 @@
+{
+  "name": "@cs2-rcon/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Svelte frontend for CS2 RCON Console",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "yarn typecheck && vite build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cs2-rcon/shared": "workspace:*",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@testing-library/svelte": "^5.4.2",
+    "jsdom": "^31.3.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
+  }
+}
