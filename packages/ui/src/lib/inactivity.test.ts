@@ -30,6 +30,25 @@ describe("InactivityTimer", () => {
     expect(timer.secondsLeft).toBeNull();
   });
 
+  it("ends on time even if the browser throttles the countdown", () => {
+    // Hidden tabs may run repeating timers only once per minute
+    const realSetInterval = globalThis.setInterval;
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((callback: () => void) =>
+      realSetInterval(callback, 60_000)) as typeof setInterval);
+    timer.start();
+    vi.advanceTimersByTime(INACTIVITY_TIMEOUT_MS);
+    expect(onTimeout).toHaveBeenCalledOnce();
+    vi.mocked(globalThis.setInterval).mockRestore();
+  });
+
+  it("shows the real time left after missed ticks", () => {
+    timer.start();
+    vi.advanceTimersByTime(INACTIVITY_TIMEOUT_MS - WARNING_MS);
+    vi.setSystemTime(Date.now() + 30_000);
+    vi.advanceTimersByTime(1000);
+    expect(timer.secondsLeft).toBe(29);
+  });
+
   it("starts over on user activity", () => {
     timer.start();
     vi.advanceTimersByTime(INACTIVITY_TIMEOUT_MS - WARNING_MS / 2);

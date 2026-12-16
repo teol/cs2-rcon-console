@@ -11,6 +11,7 @@ export class InactivityTimer {
   #running = false;
   #lastRestart = 0;
   #warningTimer: ReturnType<typeof setTimeout> | undefined;
+  #timeoutTimer: ReturnType<typeof setTimeout> | undefined;
   #countdown: ReturnType<typeof setInterval> | undefined;
 
   constructor(onTimeout: () => void) {
@@ -27,6 +28,7 @@ export class InactivityTimer {
 
   stop(): void {
     clearTimeout(this.#warningTimer);
+    clearTimeout(this.#timeoutTimer);
     clearInterval(this.#countdown);
     this.#running = false;
     this.secondsLeft = null;
@@ -38,16 +40,18 @@ export class InactivityTimer {
   };
 
   #warn(): void {
-    let left = WARNING_MS / 1000;
-    this.secondsLeft = left;
+    const deadline = Date.now() + WARNING_MS;
+    this.secondsLeft = WARNING_MS / 1000;
+
+    // Display only: browsers may run it as rarely as once per minute in hidden
+    // tabs, so it must not decide when the session ends.
     this.#countdown = setInterval(() => {
-      left -= 1;
-      if (left > 0) {
-        this.secondsLeft = left;
-      } else {
-        this.stop();
-        this.#onTimeout();
-      }
+      this.secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     }, 1000);
+
+    this.#timeoutTimer = setTimeout(() => {
+      this.stop();
+      this.#onTimeout();
+    }, WARNING_MS);
   }
 }
