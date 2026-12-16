@@ -81,6 +81,12 @@ describe("App", () => {
     expect(input.value).toBe("kick alice");
   });
 
+  it("disconnects whatever the connection fields contain", async () => {
+    await type(screen.getByLabelText("Port"), "27015.5");
+    await fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(FakeWebSocket.last.sent.at(-1)).toEqual({ type: "disconnect" });
+  });
+
   it("connects with the port given as text", async () => {
     FakeWebSocket.last.receive({ type: "disconnected" });
     await tick();

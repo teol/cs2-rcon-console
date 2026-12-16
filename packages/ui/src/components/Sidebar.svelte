@@ -34,7 +34,8 @@
 <aside class="sidebar">
   <div class="sidebar-section">
     <div class="sidebar-title">Connection</div>
-    <form class="connect-form" onsubmit={toggleConnection}>
+    <!-- novalidate: an invalid port must not prevent disconnecting, and the server checks it -->
+    <form class="connect-form" novalidate onsubmit={toggleConnection}>
       <div class="input-row">
         <div class="input-group">
           <label for="serverHost">Host / IP</label>
