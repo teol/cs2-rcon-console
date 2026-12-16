@@ -28,7 +28,7 @@ Browsers cannot open raw TCP connections. The Node.js backend bridges the browse
 
 ## Prerequisites
 
-- **Node.js** ≥ 20.19
+- **Node.js** 22 (≥ 22.22.2), 24 (≥ 24.15) or ≥ 26
 - **Corepack** enabled (`corepack enable`) — provides Yarn 4
 
 ## Setup (local development)

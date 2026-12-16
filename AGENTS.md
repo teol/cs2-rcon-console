@@ -68,7 +68,7 @@ core      → shared
 ## Conventions
 
 - Language: TypeScript (strict mode), ESM (`"type": "module"`)
-- Runtime: Node.js ≥ 20.19
+- Runtime: Node.js 22 (≥ 22.22.2), 24 (≥ 24.15) or ≥ 26
 - Package manager: Yarn 4 via corepack (`packageManager` field in root package.json)
 - Frontend: Vite 8 + Svelte 5 with runes, no SvelteKit (bundler module resolution)
 - Frontend state and logic live in `packages/ui/src/lib` (`*.svelte.ts` classes), components only render them
