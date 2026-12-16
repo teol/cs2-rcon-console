@@ -32,6 +32,8 @@ async function createWindow({ url, loginPath }: Backend): Promise<void> {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   mainWindow = window;
+  let closing = false;
+  window.on("close", () => (closing = true));
   window.on("closed", () => (mainWindow = null));
   window.once("ready-to-show", () => window.show());
 
@@ -44,7 +46,14 @@ async function createWindow({ url, loginPath }: Backend): Promise<void> {
     if (!isAppUrl(event.url, origin)) event.preventDefault();
   });
 
-  await window.loadURL(new URL(loginPath, uiUrl).href);
+  try {
+    await window.loadURL(new URL(loginPath, uiUrl).href);
+  } catch (err) {
+    // Closing the window while it loads is not a failure
+    if (closing || window.isDestroyed()) return;
+    // The original message contains the login token
+    throw new Error(`The interface could not be loaded (${(err as NodeJS.ErrnoException).code})`);
+  }
 }
 
 async function start(): Promise<void> {

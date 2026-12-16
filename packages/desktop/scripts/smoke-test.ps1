@@ -7,7 +7,6 @@ $installer = Get-Item "$PSScriptRoot/../release/*-setup.exe"
 $setup = Start-Process $installer -ArgumentList "/S" -PassThru -Wait
 if ($setup.ExitCode -ne 0) { throw "The installer failed with exit code $($setup.ExitCode)" }
 
-# The install directory is named after the package, so read it from the uninstall entry
 $entry = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" |
   Where-Object { $_.DisplayName -like "$appName*" }
 if (-not $entry) { throw "The app is not listed among the installed programs" }
@@ -15,7 +14,8 @@ $uninstaller = [regex]::Match($entry.UninstallString, '"([^"]+)"').Groups[1].Val
 $executable = Join-Path (Split-Path $uninstaller) "$appName.exe"
 Write-Host "Installed $($entry.DisplayName) in $(Split-Path $executable)"
 
-$process = Start-Process $executable -PassThru
+$log = New-TemporaryFile
+$process = Start-Process $executable -PassThru -RedirectStandardError $log
 $portFile = Join-Path $env:APPDATA "$appName/backend.json"
 $deadline = (Get-Date).AddSeconds(60)
 while (-not (Test-Path $portFile)) {
@@ -33,5 +33,10 @@ if ($session.authenticated) { throw "The backend accepts requests without its to
 # Closing the window has to stop everything
 $process.Refresh()
 if (-not $process.CloseMainWindow()) { throw "The app has no window" }
-if (-not $process.WaitForExit(15000)) { throw "The app did not stop" }
+if (-not $process.WaitForExit(15000)) {
+  $process.Refresh()
+  Get-Content $log | Write-Host
+  throw "The app did not stop, its window is now: $($process.MainWindowTitle)"
+}
+if ($process.ExitCode -ne 0) { throw "The app stopped with exit code $($process.ExitCode)" }
 Write-Host "The app starts, serves its interface and stops"

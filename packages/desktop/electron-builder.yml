@@ -2,6 +2,10 @@ appId: io.github.teol.cs2-rcon-console
 productName: CS2 RCON Console
 copyright: Copyright © teol
 
+# Names the install directory
+extraMetadata:
+  name: cs2-rcon-console
+
 directories:
   buildResources: build
   output: release
