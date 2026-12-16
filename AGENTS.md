@@ -8,6 +8,8 @@ yarn install                                     # install all workspace depende
 yarn build                                       # build every package (shared → core → server → ui)
 yarn dev                                         # start all packages in dev/watch mode
 yarn typecheck                                   # type-check all packages
+yarn dev:desktop                                 # run the desktop app with hot reloading
+yarn start:desktop                               # run the desktop app from the production build
 yarn test                                        # run tests across all packages
 yarn format                                      # format everything with Prettier
 yarn format:check                                # check formatting (CI)
@@ -40,6 +42,12 @@ cs2-rcon-console/
 │   │       ├── log-receiver.ts
 │   │       ├── log-parser.ts
 │   │       └── testing/        # fake RCON server for tests (not built)
+│   ├── desktop/         # @cs2-rcon/desktop — Electron app, starts the server internally
+│   │   ├── scripts/dev.js      # runs the app on top of the Vite dev server
+│   │   └── src/
+│   │       ├── main.ts         # windows and app lifecycle
+│   │       ├── backend.ts      # server startup: local port, token login
+│   │       └── navigation.ts   # what the window may open
 │   ├── shared/          # @cs2-rcon/shared — types shared by the backend and frontend
 │   ├── ui/              # @cs2-rcon/ui — Vite + Svelte frontend
 │   │   ├── src/
@@ -53,7 +61,7 @@ cs2-rcon-console/
 │       └── src/index.ts
 ├── package.json         # workspace root (global scripts, no app code)
 ├── tsconfig.base.json   # shared TypeScript compiler options
-├── tsconfig.json        # project references (shared, core, server)
+├── tsconfig.json        # project references (shared, core, server, desktop)
 └── .yarnrc.yml          # Yarn 4 config (nodeLinker: node-modules)
 ```
 
@@ -61,6 +69,7 @@ cs2-rcon-console/
 
 ```
 ui        → shared (Vite + Svelte — proxies /auth and /ws to server in dev)
+desktop   → server
 server    → core, shared
 core      → shared
 ```
@@ -72,13 +81,9 @@ core      → shared
 - Package manager: Yarn 4 via corepack (`packageManager` field in root package.json)
 - Frontend: Vite 8 + Svelte 5 with runes, no SvelteKit (bundler module resolution)
 - Frontend state and logic live in `packages/ui/src/lib` (`*.svelte.ts` classes), components only render them
+- The server sends a strict Content-Security-Policy: no inline scripts, `data:` URLs or external resources
+- The desktop app has no preload script or IPC: the interface only talks to the server
 - WebSocket message types are defined once, in `packages/shared`
 - Backend: Fastify 5 (Node16 module resolution)
 - Workspaces use `workspace:*` protocol for internal dependencies
 - All code, comments, logs, and documentation must be in **English**
-
-## Future workspaces
-
-The monorepo is designed to accommodate additional packages:
-
-- `packages/desktop` — Electron shell (will start `@cs2-rcon/server` internally, with token login)

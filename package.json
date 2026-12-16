@@ -8,6 +8,8 @@
   "scripts": {
     "build": "yarn workspaces foreach -At run build",
     "dev": "yarn workspaces foreach -Api run dev",
+    "dev:desktop": "yarn build && yarn workspace @cs2-rcon/desktop start:dev",
+    "start:desktop": "yarn build && yarn workspace @cs2-rcon/desktop start",
     "typecheck": "yarn workspaces foreach -At run typecheck",
     "test": "yarn workspaces foreach -At run test",
     "format": "prettier --write .",

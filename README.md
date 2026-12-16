@@ -57,12 +57,26 @@ yarn workspace @cs2-rcon/ui dev
 > **Note** — `yarn workspace @cs2-rcon/server start` runs the compiled output directly
 > and requires a prior `yarn build`. Use `yarn dev` for local development to avoid this.
 
+## Desktop app
+
+The desktop app is an Electron shell around the same server and interface. It starts the server on
+a free port, reachable from this computer only, and logs in automatically. Windows is the target
+platform; macOS works for development.
+
+```bash
+yarn dev:desktop    # hot reloads the interface, restart it after changing the backend
+yarn start:desktop  # runs the production build
+```
+
+The Electron binary is downloaded the first time you run one of these commands.
+
 ## Project structure
 
 ```
 cs2-rcon-console/
 ├── packages/
 │   ├── core/            # @cs2-rcon/core — RCON client, A2S queries, log receiver, parsers
+│   ├── desktop/         # @cs2-rcon/desktop — Electron app
 │   ├── server/          # @cs2-rcon/server — Fastify WebSocket server
 │   ├── shared/          # @cs2-rcon/shared — types shared by the backend and frontend
 │   └── ui/              # @cs2-rcon/ui — Vite + Svelte frontend

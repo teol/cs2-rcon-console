@@ -1,4 +1,6 @@
 :root {
+  --font-sans: "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
   --bg-primary: #0a0e14;
   --bg-secondary: #111820;
   --bg-tertiary: #1a2130;
@@ -25,7 +27,7 @@
 }
 
 body {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg-primary);
   color: var(--text-primary);
   height: 100vh;
@@ -58,7 +60,7 @@ body {
 }
 
 .logo {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   font-size: 16px;
   color: var(--accent);
@@ -215,7 +217,7 @@ body {
 input[type="text"],
 input[type="password"],
 input[type="number"] {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   padding: 8px 10px;
   border-radius: 6px;
@@ -233,7 +235,7 @@ input:focus {
 }
 
 .btn {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
   padding: 8px 16px;
@@ -281,7 +283,7 @@ input:focus {
 }
 
 .cmd-item {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   padding: 6px 10px;
   border-radius: 4px;
@@ -348,7 +350,7 @@ input:focus {
 }
 
 .history-load {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   padding: 6px 10px;
   color: inherit;
@@ -402,7 +404,7 @@ input:focus {
 }
 
 .console-title {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -425,7 +427,7 @@ input:focus {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.6;
   scroll-behavior: smooth;
@@ -515,7 +517,7 @@ input:focus {
   border: 1px solid var(--border);
   font-size: 11px;
   padding: 4px 10px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
 }
 
 .btn-toolbar:hover {
@@ -546,7 +548,7 @@ input:focus {
 }
 
 .input-prefix {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
   color: var(--accent);
@@ -555,7 +557,7 @@ input:focus {
 
 #commandInput {
   flex: 1;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   padding: 8px 12px;
   border-radius: 6px;
@@ -621,7 +623,7 @@ input:focus {
   flex: 1;
   font-size: 12px;
   color: var(--warning);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
   min-width: 0;
 }
 
@@ -696,7 +698,7 @@ input:focus {
 }
 
 .server-status-title {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -745,7 +747,7 @@ input:focus {
   color: var(--text-muted);
   border: none;
   border-right: 1px solid var(--border);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   padding: 4px 8px;
   cursor: pointer;
@@ -767,7 +769,7 @@ input:focus {
 }
 
 .refresh-indicator {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: var(--success);
   opacity: 0.7;
@@ -819,7 +821,7 @@ input:focus {
 }
 
 .status-item-value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-primary);
   white-space: nowrap;
@@ -891,7 +893,7 @@ input:focus {
 }
 
 .sparkline-label {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
@@ -905,7 +907,7 @@ input:focus {
 }
 
 .sparkline-value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   min-width: 28px;
@@ -929,7 +931,7 @@ input:focus {
 }
 
 .player-table-title {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -963,7 +965,7 @@ input:focus {
 .player-table {
   width: 100%;
   border-collapse: collapse;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 
@@ -1071,7 +1073,7 @@ input:focus {
   height: 26px;
   padding: 0;
   border-radius: 4px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
@@ -1148,7 +1150,7 @@ input:focus {
 }
 
 .dialog-title {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
@@ -1187,14 +1189,14 @@ input:focus {
 }
 
 .dialog-player-name {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .dialog-player-steam {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-muted);
 }
@@ -1220,7 +1222,7 @@ input:focus {
   background: var(--bg-primary);
   color: var(--text-secondary);
   border: 1px solid var(--border);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   padding: 4px 10px;
   border-radius: 4px;

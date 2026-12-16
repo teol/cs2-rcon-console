@@ -197,5 +197,6 @@ describe("authentication over HTTP", () => {
     const response = await fetch(`${started.url}/auth/session`);
     expect(await response.json()).toEqual({ authenticated: false, method: "token" });
     expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 });

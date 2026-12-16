@@ -51,6 +51,15 @@ const LOG_ADDRESS = (() => {
   return raw;
 })();
 
+/** The interface only loads its own files, and nothing may embed it. */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+].join("; ");
+
 /** Maximum size of a WebSocket message sent by the browser. */
 const MAX_MESSAGE_SIZE = 64 * 1024;
 
@@ -158,6 +167,7 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
       "x-frame-options": "DENY",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      "content-security-policy": CONTENT_SECURITY_POLICY,
     });
   });
 
@@ -535,8 +545,14 @@ export async function startServer({ host, port, ...authOptions }: StartOptions) 
 
   const app = await buildApp({ logReceiver, ...authOptions });
   app.addHook("onClose", async () => logReceiver?.stop());
-  const url = await app.listen({ host, port });
-  return { app, url };
+  try {
+    const url = await app.listen({ host, port });
+    return { app, url };
+  } catch (err) {
+    // Release the log port too, so that the caller can try again
+    await app.close();
+    throw err;
+  }
 }
 
 async function main(): Promise<void> {

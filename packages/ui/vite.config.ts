@@ -4,6 +4,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
+  build: {
+    // The server's Content-Security-Policy does not allow data: URLs
+    assetsInlineLimit: 0,
+  },
   server: {
     proxy: {
       // Object form on purpose: the string shorthand rewrites the Host header,
