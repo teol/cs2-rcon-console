@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { ServerInfo, PlayerInfo } from "@cs2-rcon/shared";
+import { fetchSession } from "./auth.ts";
 
 export type { ServerInfo, PlayerInfo };
 
@@ -52,7 +53,11 @@ function persistHistory(history: HistoryEntry[]) {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
 }
 
-export function useRcon() {
+/**
+ * @param onSessionExpired Called when the server no longer accepts our session.
+ *   Must be stable across renders.
+ */
+export function useRcon(onSessionExpired: () => void) {
   const lineId = useRef(2);
   const now = Date.now();
   const [connected, setConnected] = useState(false);
@@ -200,6 +205,16 @@ export function useRcon() {
   useEffect(() => {
     let reconnectDelay = 1000;
     const MAX_RECONNECT_DELAY = 30000;
+    let disposed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** A refused WebSocket gives no reason, so check the session before retrying. */
+    async function reconnect() {
+      const session = await fetchSession().catch(() => null);
+      if (disposed) return;
+      if (session && !session.authenticated) onSessionExpired();
+      else connect();
+    }
 
     function connect() {
       const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -261,14 +276,16 @@ export function useRcon() {
       };
 
       ws.onclose = () => {
+        if (disposed) return;
         setConnected(false);
         setLogStreaming(false);
         log(`WebSocket connection lost. Reconnecting in ${reconnectDelay / 1000}s...`, "error");
-        setTimeout(connect, reconnectDelay);
+        reconnectTimer = setTimeout(reconnect, reconnectDelay);
         reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
       };
 
       ws.onerror = () => {
+        if (disposed) return;
         log("WebSocket error.", "error");
       };
 
@@ -278,9 +295,11 @@ export function useRcon() {
     connect();
 
     return () => {
+      disposed = true;
+      clearTimeout(reconnectTimer);
       wsRef.current?.close();
     };
-  }, [log]);
+  }, [log, onSessionExpired]);
 
   const connectToServer = useCallback(
     (host: string, port: string, password: string) => {

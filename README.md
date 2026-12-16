@@ -73,9 +73,21 @@ cs2-rcon-console/
 
 ## Configuration
 
-| Environment variable | Default | Description     |
-| -------------------- | ------- | --------------- |
-| `PORT`               | `3000`  | Web server port |
+| Environment variable | Default     | Description                                                                       |
+| -------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `AUTH_PASSWORD`      | _generated_ | Password required to use the console (8 characters or more)                       |
+| `HOST`               | `127.0.0.1` | Address to listen on. Use `0.0.0.0` to accept connections from other machines     |
+| `PORT`               | `3000`      | Web server port                                                                   |
+| `ALLOWED_ORIGINS`    | _none_      | Comma-separated extra origins, if the proxy does not forward the original host    |
+| `LOG_PORT`           | _disabled_  | UDP port receiving game server logs. Requires `LOG_ADDRESS`                       |
+| `LOG_ADDRESS`        | _disabled_  | Address of this machine as seen from the game server (IPv4, hostname or `[IPv6]`) |
+
+When `AUTH_PASSWORD` is not set, a random password is generated and printed at every start.
+Set it during development to stay logged in across restarts:
+
+```bash
+AUTH_PASSWORD=dev-password yarn dev
+```
 
 ## Production deployment with Nginx
 
@@ -93,7 +105,7 @@ Use **systemd** or **pm2** to keep the server running:
 
 ```bash
 # With pm2
-pm2 start packages/server/dist/index.js --name cs2-rcon
+AUTH_PASSWORD=your-password pm2 start packages/server/dist/index.js --name cs2-rcon
 
 # Or with systemd (create /etc/systemd/system/cs2-rcon.service)
 ```
@@ -112,6 +124,8 @@ WorkingDirectory=/opt/cs2-rcon-console
 ExecStart=/usr/bin/node packages/server/dist/index.js
 Restart=on-failure
 Environment=PORT=3000
+# Contains AUTH_PASSWORD=... (chmod 600)
+EnvironmentFile=/etc/cs2-rcon.env
 
 [Install]
 WantedBy=multi-user.target
@@ -179,12 +193,14 @@ Reference: <https://developer.valvesoftware.com/wiki/Source_RCON_Protocol>
 
 ## Security
 
-> **Warning** — This project is intended for local network or personal use. If you expose it to the internet, consider:
+- **Access** — every user needs the `AUTH_PASSWORD`. It opens a 7-day session stored in an `HttpOnly`, `SameSite=Strict` cookie. Changing the password ends all sessions at the next restart.
+- **Brute force** — login is limited to 10 attempts per minute and per client address.
+- **Other websites** — login and WebSocket requests are only accepted from the page's own origin.
+- **Network** — the server only listens on `127.0.0.1` by default. To expose it, prefer an HTTPS reverse proxy on the same machine, as described above: over plain HTTP, the access and RCON passwords travel unencrypted.
 
-- Adding authentication (HTTP Basic Auth, OAuth, etc.)
-- Using HTTPS via a reverse proxy (nginx + Let's Encrypt)
-- Restricting access by IP
-- Rate-limiting RCON connections
+`X-Forwarded-*` headers are only trusted from a proxy running on the same machine.
+
+Anyone who can log in can make this server open connections to any host and port, so only share the password with people you trust.
 
 ## License
 

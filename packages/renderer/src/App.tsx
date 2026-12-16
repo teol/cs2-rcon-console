@@ -5,7 +5,13 @@ import { InactivityWarning } from "./components/InactivityWarning.tsx";
 import { ServerStatus } from "./components/ServerStatus.tsx";
 import { PlayerTable } from "./components/PlayerTable.tsx";
 
-export function App() {
+interface AppProps {
+  onSessionExpired: () => void;
+  /** Omitted when logging out makes no sense (desktop app). */
+  onLogout?: () => void;
+}
+
+export function App({ onSessionExpired, onLogout }: AppProps) {
   const {
     connected,
     lines,
@@ -30,7 +36,7 @@ export function App() {
     updateAutoRefreshInterval,
     toggleTimestamps,
     toggleLogStreaming,
-  } = useRcon();
+  } = useRcon(onSessionExpired);
 
   return (
     <>
@@ -40,9 +46,16 @@ export function App() {
             CS2 RCON <span>Console</span>
           </div>
         </div>
-        <div className={`status-badge${connected ? " connected" : ""}`}>
-          <div className="status-dot" />
-          <span>{connected ? "Connected" : "Disconnected"}</span>
+        <div className="header-right">
+          <div className={`status-badge${connected ? " connected" : ""}`}>
+            <div className="status-dot" />
+            <span>{connected ? "Connected" : "Disconnected"}</span>
+          </div>
+          {onLogout && (
+            <button className="btn btn-toolbar" onClick={onLogout}>
+              Log out
+            </button>
+          )}
         </div>
       </header>
 

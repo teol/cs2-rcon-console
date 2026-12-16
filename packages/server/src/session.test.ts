@@ -4,6 +4,10 @@ import type { LogReceiver } from "@cs2-rcon/core";
 import { FakeRconServer } from "../../core/src/testing/fake-rcon-server.js";
 import { buildApp, logRefCounts, type ClientMessage, type ServerMessage } from "./index.js";
 
+const PASSWORD = "correct horse";
+const HOST = "localhost:3000";
+const ORIGIN = `http://${HOST}`;
+
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Socket = Awaited<ReturnType<App["injectWS"]>>;
 
@@ -15,15 +19,28 @@ describe("WebSocket session", () => {
   let app: App;
   let ws: Socket;
   let messages: ServerMessage[];
+  let cookie: string;
+
+  const openSocket = () => app.injectWS("/ws", { headers: { host: HOST, origin: ORIGIN, cookie } });
 
   beforeEach(async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     rconServer = await new FakeRconServer().start();
     logReceiver = Object.assign(new EventEmitter(), { listening: true, port: 9001 });
-    app = await buildApp(logReceiver as unknown as LogReceiver);
+    app = await buildApp({
+      logReceiver: logReceiver as unknown as LogReceiver,
+      auth: { type: "password", password: PASSWORD },
+    });
     await app.ready();
-    ws = await app.injectWS("/ws");
+    const login = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      headers: { host: HOST, origin: ORIGIN },
+      payload: { password: PASSWORD },
+    });
+    cookie = login.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    ws = await openSocket();
     messages = [];
     ws.on("message", (raw: Buffer) => messages.push(JSON.parse(raw.toString())));
   });
@@ -101,7 +118,7 @@ describe("WebSocket session", () => {
 
   it("keeps the log address registered while another client is streaming", async () => {
     await connectWithLogs();
-    const other = await app.injectWS("/ws");
+    const other = await openSocket();
     const otherTypes: string[] = [];
     other.on("message", (raw: Buffer) => otherTypes.push(JSON.parse(raw.toString()).type));
     other.send(JSON.stringify(connectMessage()));
@@ -132,6 +149,22 @@ describe("WebSocket session", () => {
     expect(messages.filter((m) => m.type === "log_streaming").at(-1)).toMatchObject({
       enabled: false,
     });
+  });
+
+  it.each(["null", "[]", "nope", '{"type":1}', '{"type":"connect","host":{}}'])(
+    "survives the malformed message %s",
+    async (raw) => {
+      ws.send(raw);
+      await received("error");
+      sendMessage(connectMessage());
+      await received("connected");
+    },
+  );
+
+  it("rejects an invalid port", async () => {
+    sendMessage({ ...connectMessage(), port: "70000" });
+    await received("error");
+    expect(messages).toEqual([{ type: "error", message: "Invalid port" }]);
   });
 
   it("reports a wrong password and leaves no connection open", async () => {

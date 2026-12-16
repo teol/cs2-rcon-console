@@ -34,6 +34,10 @@ interface PendingCommand {
   reject: (error: Error) => void;
 }
 
+/** Bounds for the size field. Responses are normally split around 4 KB. */
+const MIN_PACKET_SIZE = 10;
+const MAX_PACKET_SIZE = 1024 * 1024;
+
 const AUTH_TIMEOUT_MS = 5_000;
 const COMMAND_TIMEOUT_MS = 10_000;
 
@@ -101,8 +105,9 @@ export class RconClient extends EventEmitter {
     if (buffer.length < 4) return null;
 
     const size = buffer.readInt32LE(0);
-    const totalLength = size + 4;
+    if (size < MIN_PACKET_SIZE || size > MAX_PACKET_SIZE) return null;
 
+    const totalLength = size + 4;
     if (buffer.length < totalLength) return null;
 
     const id = buffer.readInt32LE(4);
@@ -115,11 +120,20 @@ export class RconClient extends EventEmitter {
   /** Handle incoming TCP data (may contain multiple or partial packets). */
   private handleData(data: Buffer): void {
     this.responseBuffer = Buffer.concat([this.responseBuffer, data]);
+    const { socket } = this;
 
     let packet: RconPacket | null;
     while ((packet = this.decodePacket(this.responseBuffer)) !== null) {
       this.responseBuffer = this.responseBuffer.subarray(packet.totalLength);
       this.handlePacket(packet);
+    }
+
+    // A bogus size would stall the stream or buffer data without limit
+    if (this.responseBuffer.length >= 4) {
+      const size = this.responseBuffer.readInt32LE(0);
+      if (size < MIN_PACKET_SIZE || size > MAX_PACKET_SIZE) {
+        socket?.destroy(new Error("Invalid RCON packet received"));
+      }
     }
   }
 

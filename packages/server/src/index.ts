@@ -7,9 +7,12 @@ import fastifyWebSocket from "@fastify/websocket";
 import { LogReceiver, RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
 import type { LogMessage } from "@cs2-rcon/core";
 import type { LogEvent, PlayerInfo, ServerInfo } from "@cs2-rcon/shared";
+import { registerAuth, type AuthOptions } from "./auth.js";
+import { loadWebConfig } from "./config.js";
+
+export type { AuthConfig, AuthOptions } from "./auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 3000;
 const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
 
 /**
@@ -47,6 +50,9 @@ const LOG_ADDRESS = (() => {
   }
   return raw;
 })();
+
+/** Maximum size of a WebSocket message sent by the browser. */
+const MAX_MESSAGE_SIZE = 64 * 1024;
 
 /** Maximum time spent unregistering the log address before closing a session. */
 const LOG_CLEANUP_TIMEOUT_MS = 2_000;
@@ -105,6 +111,32 @@ export interface ClientMessage {
   command?: string;
 }
 
+const STRING_FIELDS = ["host", "port", "password", "command"] as const;
+
+/** Decode a browser message. Returns `null` if it is not well-formed. */
+export function parseClientMessage(raw: string): ClientMessage | null {
+  let msg: unknown;
+  try {
+    msg = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof msg !== "object" || msg === null) return null;
+
+  const fields = msg as Record<string, unknown>;
+  if (typeof fields.type !== "string") return null;
+  for (const name of STRING_FIELDS) {
+    if (fields[name] !== undefined && typeof fields[name] !== "string") return null;
+  }
+  return fields as unknown as ClientMessage;
+}
+
+/** Parse a TCP port. Returns `null` if it is not an integer in 1-65535. */
+export function parsePort(value: string): number | null {
+  const port = /^\d{1,5}$/.test(value) ? Number(value) : 0;
+  return port >= 1 && port <= 65535 ? port : null;
+}
+
 /** JSON messages sent from the server to the browser. */
 export type ServerMessage =
   | { type: "connected"; message: string }
@@ -132,9 +164,24 @@ function logRefKey(host: string, port: number): string {
   return `${host}:${port}`;
 }
 
+export interface AppOptions extends AuthOptions {
+  logReceiver?: LogReceiver;
+}
+
 /** Create and configure the Fastify app (without starting it). */
-export async function buildApp(logReceiver?: LogReceiver) {
-  const app = Fastify({ logger: false });
+export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
+  // X-Forwarded-* headers are only trusted from a reverse proxy on this machine
+  const app = Fastify({ logger: false, trustProxy: "loopback" });
+
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.headers({
+      "x-frame-options": "DENY",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+    });
+  });
+
+  const { requireSession } = await registerAuth(app, authOptions);
 
   // Serve the Vite-built renderer output
   const rendererDist = path.resolve(__dirname, "..", "..", "renderer", "dist");
@@ -142,9 +189,9 @@ export async function buildApp(logReceiver?: LogReceiver) {
     root: rendererDist,
   });
 
-  await app.register(fastifyWebSocket);
+  await app.register(fastifyWebSocket, { options: { maxPayload: MAX_MESSAGE_SIZE } });
 
-  app.get("/ws", { websocket: true }, (socket) => {
+  app.get("/ws", { websocket: true, onRequest: requireSession }, (socket) => {
     let rcon: RconClient | null = null;
     let rconHost: string | null = null;
     let rconPort: number | null = null;
@@ -206,11 +253,9 @@ export async function buildApp(logReceiver?: LogReceiver) {
     console.log("[WS] New client connected");
 
     socket.on("message", async (raw: Buffer) => {
-      let msg: ClientMessage;
-      try {
-        msg = JSON.parse(raw.toString());
-      } catch {
-        return send(socket, { type: "error", message: "Invalid JSON" });
+      const msg = parseClientMessage(raw.toString());
+      if (!msg) {
+        return send(socket, { type: "error", message: "Invalid message" });
       }
 
       switch (msg.type) {
@@ -222,6 +267,11 @@ export async function buildApp(logReceiver?: LogReceiver) {
               type: "error",
               message: "Missing host, port, or password",
             });
+          }
+
+          const portNumber = parsePort(port);
+          if (portNumber === null) {
+            return send(socket, { type: "error", message: "Invalid port" });
           }
 
           // Claim the session before awaiting, so that a concurrent "connect"
@@ -248,9 +298,9 @@ export async function buildApp(logReceiver?: LogReceiver) {
           if (rcon !== client) return;
 
           try {
-            await client.connect(host, parseInt(port, 10), password);
+            await client.connect(host, portNumber, password);
             rconHost = host;
-            rconPort = parseInt(port, 10);
+            rconPort = portNumber;
             send(socket, {
               type: "connected",
               message: `Connected to ${host}:${port}`,
@@ -278,7 +328,7 @@ export async function buildApp(logReceiver?: LogReceiver) {
             });
           }
 
-          if (!command || typeof command !== "string") {
+          if (!command) {
             return send(socket, {
               type: "error",
               message: "No command provided",
@@ -487,7 +537,14 @@ export async function buildApp(logReceiver?: LogReceiver) {
   return app;
 }
 
-async function main(): Promise<void> {
+export interface StartOptions extends AuthOptions {
+  host: string;
+  /** Use 0 to let the system pick a free port. */
+  port: number;
+}
+
+/** Start the whole backend, including the UDP log receiver when configured. */
+export async function startServer({ host, port, ...authOptions }: StartOptions) {
   let logReceiver: LogReceiver | undefined;
 
   if (LOG_PORT > 0 && LOG_ADDRESS) {
@@ -496,9 +553,25 @@ async function main(): Promise<void> {
     console.log(`[LOG] UDP log receiver listening on port ${LOG_PORT} (address: ${LOG_ADDRESS})`);
   }
 
-  const app = await buildApp(logReceiver);
-  await app.listen({ port: PORT, host: "0.0.0.0" });
-  console.log(`CS2 Web RCON running on http://localhost:${PORT}`);
+  const app = await buildApp({ logReceiver, ...authOptions });
+  app.addHook("onClose", async () => logReceiver?.stop());
+  const url = await app.listen({ host, port });
+  return { app, url };
+}
+
+async function main(): Promise<void> {
+  const config = loadWebConfig();
+  const { url } = await startServer({
+    host: config.host,
+    port: config.port,
+    auth: { type: "password", password: config.password },
+    allowedOrigins: config.allowedOrigins,
+  });
+
+  console.log(`CS2 Web RCON running on ${url}`);
+  if (config.passwordGenerated) {
+    console.log(`[AUTH] AUTH_PASSWORD is not set. Password for this run: ${config.password}`);
+  }
 }
 
 // Only auto-start when this file is the entry point (not when imported by tests).

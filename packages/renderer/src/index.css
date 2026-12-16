@@ -50,7 +50,8 @@ body {
   flex-shrink: 0;
 }
 
-.header-left {
+.header-left,
+.header-right {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -113,6 +114,37 @@ body {
   50% {
     opacity: 0.5;
   }
+}
+
+/* ─── LOGIN ─── */
+.login-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.login-card {
+  width: 320px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.login-card .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-error {
+  color: var(--error);
+  font-size: 12px;
 }
 
 /* ─── MAIN LAYOUT ─── */

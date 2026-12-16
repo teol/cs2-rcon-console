@@ -281,6 +281,17 @@ describe("RconClient over TCP", () => {
     expect(await client.execute("status")).toBe("Zoé");
   });
 
+  it.each([-4, 0, 9, 0x7fffffff])("drops the connection on packet size %i", async (size) => {
+    await setup({ echoTerminator: false, respond: () => null });
+    await connect();
+    const pending = client.execute("status");
+    const packet = Buffer.alloc(14);
+    packet.writeInt32LE(size, 0);
+    for (const socket of server.sockets) socket.write(packet);
+    await expect(pending).rejects.toThrow("Connection closed");
+    expect(client.isConnected).toBe(false);
+  });
+
   it("times out when the server never answers", async () => {
     await setup({ echoTerminator: false, respond: () => null });
     await connect();
