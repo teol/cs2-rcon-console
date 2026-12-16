@@ -155,7 +155,8 @@ export class RconSession {
         this.console.add(message.message, "info");
         this.inactivity.start();
         this.#scheduleRefresh();
-        if (storage.logStreaming) this.#send({ type: "enable_logs" });
+        // DISABLED(live-logs)
+        // if (storage.logStreaming) this.#send({ type: "enable_logs" });
         break;
       case "disconnected":
         this.#endSession();

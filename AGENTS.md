@@ -82,6 +82,7 @@ core      → shared
 - Frontend: Vite 8 + Svelte 5 with runes, no SvelteKit (bundler module resolution)
 - Frontend state and logic live in `packages/ui/src/lib` (`*.svelte.ts` classes), components only render them
 - The server sends a strict Content-Security-Policy: no inline scripts, `data:` URLs or external resources
+- Live game logs are disabled for now: the code is kept, and its entry points are commented out and marked `DISABLED(live-logs)`
 - The desktop app has no preload script or IPC: the interface only talks to the server
 - WebSocket message types are defined once, in `packages/shared`
 - Backend: Fastify 5 (Node16 module resolution)

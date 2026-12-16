@@ -88,14 +88,12 @@ cs2-rcon-console/
 
 ## Configuration
 
-| Environment variable | Default     | Description                                                                       |
-| -------------------- | ----------- | --------------------------------------------------------------------------------- |
-| `AUTH_PASSWORD`      | _generated_ | Password required to use the console (8 characters or more)                       |
-| `HOST`               | `127.0.0.1` | Address to listen on. Use `0.0.0.0` to accept connections from other machines     |
-| `PORT`               | `3000`      | Web server port                                                                   |
-| `ALLOWED_ORIGINS`    | _none_      | Comma-separated extra origins, if the proxy does not forward the original host    |
-| `LOG_PORT`           | _disabled_  | UDP port receiving game server logs. Requires `LOG_ADDRESS`                       |
-| `LOG_ADDRESS`        | _disabled_  | Address of this machine as seen from the game server (IPv4, hostname or `[IPv6]`) |
+| Environment variable | Default     | Description                                                                    |
+| -------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `AUTH_PASSWORD`      | _generated_ | Password required to use the console (8 characters or more)                    |
+| `HOST`               | `127.0.0.1` | Address to listen on. Use `0.0.0.0` to accept connections from other machines  |
+| `PORT`               | `3000`      | Web server port                                                                |
+| `ALLOWED_ORIGINS`    | _none_      | Comma-separated extra origins, if the proxy does not forward the original host |
 
 When `AUTH_PASSWORD` is not set, a random password is generated and printed at every start.
 Set it during development to stay logged in across restarts:

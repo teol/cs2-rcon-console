@@ -4,8 +4,8 @@ import dns from "node:dns/promises";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebSocket from "@fastify/websocket";
-import { LogReceiver, RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
-import type { LogMessage } from "@cs2-rcon/core";
+import { RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
+import type { LogMessage, LogReceiver } from "@cs2-rcon/core";
 import type { ClientMessage, ServerInfo, ServerMessage } from "@cs2-rcon/shared";
 import { registerAuth, type AuthOptions } from "./auth.js";
 import { loadWebConfig } from "./config.js";
@@ -13,7 +13,8 @@ import { loadWebConfig } from "./config.js";
 export type { AuthConfig, AuthOptions } from "./auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
+// DISABLED(live-logs)
+// const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
 
 /**
  * Strict IPv4: each octet validated to 0-255.
@@ -527,29 +528,30 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
   return app;
 }
 
-export interface StartOptions extends AuthOptions {
+export interface StartOptions extends Omit<AppOptions, "logReceiver"> {
   host: string;
   /** Use 0 to let the system pick a free port. */
   port: number;
 }
 
-/** Start the whole backend, including the UDP log receiver when configured. */
-export async function startServer({ host, port, ...authOptions }: StartOptions) {
-  let logReceiver: LogReceiver | undefined;
+/** Start the whole backend. */
+export async function startServer({ host, port, ...appOptions }: StartOptions) {
+  // DISABLED(live-logs): without a receiver, "enable_logs" is answered with an error message
+  // let logReceiver: LogReceiver | undefined;
+  //
+  // if (LOG_PORT > 0 && LOG_ADDRESS) {
+  //   logReceiver = new LogReceiver();
+  //   await logReceiver.start(LOG_PORT);
+  //   console.log(`[LOG] UDP log receiver listening on port ${LOG_PORT} (address: ${LOG_ADDRESS})`);
+  // }
 
-  if (LOG_PORT > 0 && LOG_ADDRESS) {
-    logReceiver = new LogReceiver();
-    await logReceiver.start(LOG_PORT);
-    console.log(`[LOG] UDP log receiver listening on port ${LOG_PORT} (address: ${LOG_ADDRESS})`);
-  }
-
-  const app = await buildApp({ logReceiver, ...authOptions });
-  app.addHook("onClose", async () => logReceiver?.stop());
+  const app = await buildApp(appOptions);
+  // app.addHook("onClose", async () => logReceiver?.stop());
   try {
     const url = await app.listen({ host, port });
     return { app, url };
   } catch (err) {
-    // Release the log port too, so that the caller can try again
+    // Release everything, so that the caller can try again
     await app.close();
     throw err;
   }
