@@ -7,11 +7,11 @@ Web-based RCON console for Counter-Strike 2 servers, inspired by [rcon.srcds.pro
 ```
 ┌─────────────┐     WebSocket     ┌──────────────┐     TCP (RCON)     ┌─────────────┐
 │   Browser    │ ◄──────────────► │   Node.js    │ ◄───────────────► │  CS2 Server │
-│  (React)     │                  │  (Fastify)   │                    │    :27015   │
+│  (Svelte)    │                  │  (Fastify)   │                    │    :27015   │
 └─────────────┘                   └──────────────┘                    └─────────────┘
 ```
 
-- **Frontend** — Vite + React 19 SPA with interactive console, quick commands, server history
+- **Frontend** — Vite + Svelte 5 SPA with interactive console, quick commands, server history
 - **Backend** — Fastify + `@fastify/websocket` acting as a TCP proxy
 - **RCON** — Pure TypeScript implementation of the [Source RCON protocol](https://developer.valvesoftware.com/wiki/Source_RCON_Protocol)
 
@@ -28,7 +28,7 @@ Browsers cannot open raw TCP connections. The Node.js backend bridges the browse
 
 ## Prerequisites
 
-- **Node.js** ≥ 20
+- **Node.js** 22 (≥ 22.22.2), 24 (≥ 24.15) or ≥ 26
 - **Corepack** enabled (`corepack enable`) — provides Yarn 4
 
 ## Setup (local development)
@@ -51,7 +51,7 @@ To run only one package at a time:
 yarn workspace @cs2-rcon/server dev
 
 # Terminal 2 — Vite frontend
-yarn workspace @cs2-rcon/renderer dev
+yarn workspace @cs2-rcon/ui dev
 ```
 
 > **Note** — `yarn workspace @cs2-rcon/server start` runs the compiled output directly
@@ -63,8 +63,9 @@ yarn workspace @cs2-rcon/renderer dev
 cs2-rcon-console/
 ├── packages/
 │   ├── core/            # @cs2-rcon/core — RCON client, A2S queries, log receiver, parsers
-│   ├── renderer/        # @cs2-rcon/renderer — Vite + React frontend
-│   └── server/          # @cs2-rcon/server — Fastify WebSocket server
+│   ├── server/          # @cs2-rcon/server — Fastify WebSocket server
+│   ├── shared/          # @cs2-rcon/shared — types shared by the backend and frontend
+│   └── ui/              # @cs2-rcon/ui — Vite + Svelte frontend
 ├── package.json         # Yarn workspaces root
 ├── tsconfig.base.json   # Shared TypeScript config
 ├── .yarnrc.yml          # Yarn 4 (nodeLinker: node-modules)

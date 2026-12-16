@@ -14,9 +14,11 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "prettier": "^3.8.1"
+    "prettier": "^3.8.1",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.61.1"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   }
 }
