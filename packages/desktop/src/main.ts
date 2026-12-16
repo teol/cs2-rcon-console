@@ -1,4 +1,5 @@
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { BrowserWindow, Menu, app, dialog, session, shell } from "electron";
 import { startBackend, type Backend } from "./backend.js";
 import { isAppUrl, isExternalWebUrl } from "./navigation.js";
@@ -49,7 +50,9 @@ async function createWindow({ url, loginPath }: Backend): Promise<void> {
   try {
     await window.loadURL(new URL(loginPath, uiUrl).href);
   } catch (err) {
-    // Closing the window while it loads is not a failure
+    // Closing the window while it loads is not a failure. The load may be
+    // interrupted just before the window reports that it is closing.
+    await setImmediate();
     if (closing || window.isDestroyed()) return;
     // The original message contains the login token
     throw new Error(`The interface could not be loaded (${(err as NodeJS.ErrnoException).code})`);
@@ -98,7 +101,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on("will-quit", (event) => {
     if (!backend) return;
     event.preventDefault();
-    void stopBackend().then(() => app.quit());
+    // Not app.quit(): it is ignored while the current attempt is being cancelled
+    void stopBackend().then(() => app.exit());
   });
 
   app
