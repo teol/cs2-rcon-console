@@ -67,6 +67,20 @@ describe("App", () => {
     expect(values).toEqual(["stats", "status", "status", "stats", ""]);
   });
 
+  it("keeps the typed text when there is no older command", async () => {
+    const input = screen.getByLabelText<HTMLInputElement>("RCON command");
+    await type(input, "sv_che");
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input.value).toBe("sv_che");
+
+    await type(input, "kick bob");
+    await fireEvent.submit(input.form!);
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    await type(input, "kick alice");
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input.value).toBe("kick alice");
+  });
+
   it("connects with the port given as text", async () => {
     FakeWebSocket.last.receive({ type: "disconnected" });
     await tick();

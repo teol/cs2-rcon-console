@@ -40,9 +40,10 @@
   function browseHistory(event: KeyboardEvent) {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
-    const step = event.key === "ArrowUp" ? 1 : -1;
     const lastIndex = session.commandHistory.length - 1;
-    historyIndex = Math.max(-1, Math.min(historyIndex + step, lastIndex));
+    // No older command: keep what the user typed
+    if (event.key === "ArrowUp" && historyIndex >= lastIndex) return;
+    historyIndex = Math.max(-1, historyIndex + (event.key === "ArrowUp" ? 1 : -1));
     command = session.commandHistory[historyIndex] ?? "";
   }
 </script>
