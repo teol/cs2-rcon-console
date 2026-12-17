@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -54,28 +54,58 @@ describe("startBackend", () => {
     expect(second.loginPath).not.toBe(first.loginPath);
   });
 
-  it("moves to another port when the saved one is taken", async () => {
-    const blocker = net.createServer();
-    await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", resolve));
-    const { port } = blocker.address() as net.AddressInfo;
-    await writeFile(portFile, JSON.stringify({ port }));
-
+  it("picks its first port outside the ranges used for outgoing connections", async () => {
     const { url } = await start();
-    expect(new URL(url).port).not.toBe(String(port));
-    expect(JSON.parse(await readFile(portFile, "utf8"))).toEqual({
-      port: Number(new URL(url).port),
-    });
-    await new Promise((resolve) => blocker.close(resolve));
+    const port = Number(new URL(url).port);
+    expect(port).toBeGreaterThanOrEqual(20_000);
+    expect(port).toBeLessThan(32_768);
   });
 
-  it.each(["", "null", "{}", '{"port":"80"}', '{"port":70000}', '{"port":-1}'])(
-    "ignores the invalid port file %j",
-    async (content) => {
-      await writeFile(portFile, content);
-      const { url } = await start();
-      expect((await fetch(`${url}/auth/session`)).status).toBe(200);
-    },
-  );
+  describe("when the saved port is taken", () => {
+    let blocker: net.Server;
+    let original: string;
+
+    beforeEach(async () => {
+      original = (await start()).url;
+      await stop();
+      blocker = net.createServer();
+      const port = Number(new URL(original).port);
+      await new Promise<void>((resolve) => blocker.listen(port, "127.0.0.1", resolve));
+    });
+
+    afterEach(async () => {
+      if (blocker.listening) await new Promise((resolve) => blocker.close(resolve));
+    });
+
+    it("moves to another port, and keeps using it while the conflict lasts", async () => {
+      const first = await start();
+      expect(first.url).not.toBe(original);
+      await stop();
+      expect((await start()).url).toBe(first.url);
+    });
+
+    it("returns to the saved port once it is free again", async () => {
+      await start();
+      await stop();
+      await new Promise((resolve) => blocker.close(resolve));
+      expect((await start()).url).toBe(original);
+    });
+  });
+
+  it.each([
+    "",
+    "null",
+    "{}",
+    '{"ports":25000}',
+    '{"ports":["80"]}',
+    '{"ports":[70000]}',
+    '{"ports":[-1]}',
+    '{"ports":[0]}',
+  ])("ignores the invalid port file %j", async (content) => {
+    await writeFile(portFile, content);
+    const { url } = await start();
+    expect((await fetch(`${url}/auth/session`)).status).toBe(200);
+  });
 
   it("still starts when the port cannot be saved", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

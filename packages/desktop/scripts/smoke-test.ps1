@@ -24,7 +24,7 @@ while (-not (Test-Path $portFile)) {
   Start-Sleep -Milliseconds 500
 }
 
-$url = "http://127.0.0.1:$((Get-Content $portFile | ConvertFrom-Json).port)"
+$url = "http://127.0.0.1:$((Get-Content $portFile | ConvertFrom-Json).ports[0])"
 $page = Invoke-WebRequest "$url/" -UseBasicParsing
 if ($page.Content -notmatch "<title>") { throw "Unexpected page: $($page.Content)" }
 $session = Invoke-RestMethod "$url/auth/session"
