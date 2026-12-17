@@ -41,7 +41,7 @@ export class RconSession {
   /** @param onSessionExpired Called when the server no longer accepts our login. */
   constructor(onSessionExpired: () => void) {
     this.#onSessionExpired = onSessionExpired;
-    this.console.add("CS2 Web RCON Console v2.0.0");
+    this.console.add(`CS2 Web RCON Console v${__APP_VERSION__}`);
     this.console.add("Enter server details and connect to begin.");
   }
 
