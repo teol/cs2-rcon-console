@@ -44,9 +44,10 @@ function isValidLogAddress(addr: string): boolean {
 const LOG_ADDRESS = (() => {
   const raw = process.env.LOG_ADDRESS || "";
   if (raw && !isValidLogAddress(raw)) {
-    console.error(
-      `[LOG] Invalid LOG_ADDRESS "${raw}" — must be a valid IPv4, hostname, or bracketed IPv6 (e.g. [::1]). Log streaming disabled.`,
-    );
+    // DISABLED(live-logs)
+    // console.error(
+    //   `[LOG] Invalid LOG_ADDRESS "${raw}" — must be a valid IPv4, hostname, or bracketed IPv6 (e.g. [::1]). Log streaming disabled.`,
+    // );
     return "";
   }
   return raw;
@@ -435,8 +436,10 @@ export async function buildApp({
             return send(socket, {
               type: "log_streaming",
               enabled: false,
-              message:
-                "Log streaming is not configured on this server (set LOG_PORT and LOG_ADDRESS env vars)",
+              // DISABLED(live-logs)
+              // message:
+              //   "Log streaming is not configured on this server (set LOG_PORT and LOG_ADDRESS env vars)",
+              message: "Live logs are temporarily disabled in this version",
             });
           }
 
@@ -539,7 +542,7 @@ export interface StartOptions extends Omit<AppOptions, "logReceiver"> {
 
 /** Start the whole backend. */
 export async function startServer({ host, port, ...appOptions }: StartOptions) {
-  // DISABLED(live-logs): without a receiver, "enable_logs" is answered with an error message
+  // DISABLED(live-logs): without a receiver, "enable_logs" answers that they are disabled
   // let logReceiver: LogReceiver | undefined;
   //
   // if (LOG_PORT > 0 && LOG_ADDRESS) {
@@ -562,6 +565,12 @@ export async function startServer({ host, port, ...appOptions }: StartOptions) {
 
 async function main(): Promise<void> {
   const config = loadWebConfig();
+  // DISABLED(live-logs): remove this warning when enabling them again
+  if (process.env.LOG_PORT || process.env.LOG_ADDRESS) {
+    console.warn(
+      "[LOG] Live logs are temporarily disabled in this version: LOG_PORT and LOG_ADDRESS are ignored",
+    );
+  }
   const { url } = await startServer({
     host: config.host,
     port: config.port,
