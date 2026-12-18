@@ -3,20 +3,26 @@ import type { ServerInfo, PlayerInfo } from "@cs2-rcon/shared";
 export type { ServerInfo, PlayerInfo };
 
 /**
- * Parse the output of the CS2 `status` RCON command.
+ * Parse the output of the `status` RCON command.
  *
- * Example output:
+ * CS2 lists players between two markers, without SteamID. Bots have `BOT` in
+ * place of the connection time, and no address:
  * ```
- * hostname: MyCS2Server
- * version : 1.40.1.0/13994 1373/8948 secure
- * os      :  Linux
- * type    :  community dedicated
- * map     : de_dust2
- * players : 8 humans, 0 bots (10/0 max) (not hibernating)
+ * ---------players--------
+ *   id     time ping loss      state   rate adr name
+ *    0      BOT    0    0     active      0 'Shaur'
+ *   12    05:32   23    0     active 786432 192.168.1.50:27005 'Ariel'
+ * #end
+ * ```
  *
+ * Older Source games list them with a SteamID:
+ * ```
  * # userid name uniqueid connected ping loss state rate adr
- * #  2 1 "Player1" STEAM_1:0:12345678 04:23 45 0 active 786432 1.2.3.4:27005
+ * #  2 "Player1" STEAM_1:0:12345678 04:23 45 0 active 786432 1.2.3.4:27005
  * ```
+ *
+ * The header lines (hostname, version, map...) come from the older format.
+ * A2S queries are preferred for them.
  */
 export function parseStatus(raw: string): {
   server: Partial<ServerInfo>;
@@ -26,9 +32,24 @@ export function parseStatus(raw: string): {
   const players: PlayerInfo[] = [];
 
   const lines = raw.split("\n");
+  let inPlayerSection = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
+
+    if (trimmed.startsWith("---------players")) {
+      inPlayerSection = true;
+      continue;
+    }
+    if (trimmed.startsWith("#end")) {
+      inPlayerSection = false;
+      continue;
+    }
+    if (inPlayerSection) {
+      const player = parseCs2PlayerRow(trimmed);
+      if (player) players.push(player);
+      continue;
+    }
 
     // hostname: MyServer
     const hostnameMatch = trimmed.match(/^hostname:\s*(.+)/);
@@ -69,9 +90,9 @@ export function parseStatus(raw: string): {
       continue;
     }
 
-    // Player lines (CS2 and Source 1 formats):
-    // CS2:     # 2 1 "Player1" STEAM_1:0:12345678 04:23 45 0 active 786432 1.2.3.4:27005
-    // Source1: #  2 "Player1" STEAM_0:0:12345 01:23:45 12 0 active 196608
+    // Player lines with a SteamID, with or without a slot number:
+    // # 2 1 "Player1" STEAM_1:0:12345678 04:23 45 0 active 786432 1.2.3.4:27005
+    // #  2 "Player1" STEAM_0:0:12345 01:23:45 12 0 active 196608
     const playerMatch = trimmed.match(
       /^#\s*(\d+)\s+(?:\d+\s+)?"(.+?)"\s+(STEAM_\S+|\[U:\d+:\d+\])\s+(\S+)\s+(\d+)\s+(\d+)\s+(\w+)/,
     );
@@ -80,6 +101,7 @@ export function parseStatus(raw: string): {
         userid: parseInt(playerMatch[1], 10),
         name: playerMatch[2],
         steamId: playerMatch[3],
+        bot: false,
         connected: playerMatch[4],
         ping: parseInt(playerMatch[5], 10),
         loss: parseInt(playerMatch[6], 10),
@@ -89,6 +111,26 @@ export function parseStatus(raw: string): {
   }
 
   return { server, players };
+}
+
+/** `userid time ping loss state rate [address] 'name'`: the name may contain quotes. */
+const CS2_PLAYER_ROW = /^(\d+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\S+)\s+\d+\s+(?:\S+\s+)?'(.*)'$/;
+
+function parseCs2PlayerRow(row: string): PlayerInfo | null {
+  const match = row.match(CS2_PLAYER_ROW);
+  if (!match) return null;
+  const [, userid, time, ping, loss, state, name] = match;
+  const bot = time === "BOT";
+  return {
+    userid: parseInt(userid, 10),
+    name,
+    steamId: "",
+    bot,
+    connected: bot ? "" : time,
+    ping: parseInt(ping, 10),
+    loss: parseInt(loss, 10),
+    state,
+  };
 }
 
 /**

@@ -21,6 +21,8 @@
   /** Player whose SteamID was copied, or selected for the user to copy. */
   let copy = $state<{ userid: number; done: boolean } | null>(null);
 
+  const humans = $derived(players.filter((player) => !player.bot).length);
+  const bots = $derived(players.length - humans);
   const sorted = $derived(
     [...players].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
   );
@@ -78,7 +80,9 @@
 <section class="players" aria-labelledby="playersTitle">
   <div class="head">
     <h2 class="title" id="playersTitle">Players</h2>
-    <span class="muted">{players.length} of {maxPlayers ?? "–"}</span>
+    <span class="muted">
+      {humans} of {maxPlayers ?? "–"}{#if bots}, {bots} bot{bots === 1 ? "" : "s"}{/if}
+    </span>
   </div>
 
   {#if players.length === 0}
@@ -100,42 +104,50 @@
             <tr class={{ open: menuFor === player.userid }}>
               <th scope="row" class="name" title={player.name}>
                 {player.name}
-                {#if player.state !== "active"}<span class="state">{player.state}</span>{/if}
+                {#if player.bot}<span class="state">bot</span>
+                {:else if player.state !== "active"}<span class="state">{player.state}</span>{/if}
               </th>
               <td class={["number", pingClass(player.ping)]}>{player.ping}</td>
               <td class="number muted">{player.connected}</td>
               <td class="actions" data-player-menu>
-                <button
-                  class="icon-btn"
-                  id={`player-menu-button-${player.userid}`}
-                  aria-label={`Actions for ${player.name}`}
-                  aria-expanded={menuFor === player.userid}
-                  onclick={() => toggleMenu(player)}
-                >
-                  <Icon name="more" />
-                </button>
-                {#if menuFor === player.userid}
-                  {@const copied = copy?.userid === player.userid ? copy : null}
-                  <div class="menu" aria-label={player.name} {@attach placeMenu}>
-                    <p class="menu-id mono" id={`player-steam-id-${player.userid}`}>
-                      {player.steamId}
-                    </p>
-                    <button class="menu-item" onclick={() => copySteamId(player)}>
-                      <Icon name={copied?.done ? "check" : "copy"} />
-                      {#if !copied}Copy SteamID{:else if copied.done}SteamID copied{:else}Press
-                        Ctrl+C to copy{/if}
-                    </button>
-                    {#if profile}
-                      <a class="menu-item" href={profile} target="_blank" rel="noreferrer">
-                        <Icon name="external" />Steam profile
-                      </a>
-                    {/if}
-                    <hr />
-                    <button class="menu-item" onclick={() => open("kick", player)}>Kick...</button>
-                    <button class="menu-item danger" onclick={() => open("ban", player)}>
-                      Ban...
-                    </button>
-                  </div>
+                {#if !player.bot}
+                  <button
+                    class="icon-btn"
+                    id={`player-menu-button-${player.userid}`}
+                    aria-label={`Actions for ${player.name}`}
+                    aria-expanded={menuFor === player.userid}
+                    onclick={() => toggleMenu(player)}
+                  >
+                    <Icon name="more" />
+                  </button>
+                  {#if menuFor === player.userid}
+                    {@const copied = copy?.userid === player.userid ? copy : null}
+                    <div class="menu" aria-label={player.name} {@attach placeMenu}>
+                      <!-- CS2 does not show SteamIDs in `status` -->
+                      {#if player.steamId}
+                        <p class="menu-id mono" id={`player-steam-id-${player.userid}`}>
+                          {player.steamId}
+                        </p>
+                        <button class="menu-item" onclick={() => copySteamId(player)}>
+                          <Icon name={copied?.done ? "check" : "copy"} />
+                          {#if !copied}Copy SteamID{:else if copied.done}SteamID copied{:else}Press
+                            Ctrl+C to copy{/if}
+                        </button>
+                        {#if profile}
+                          <a class="menu-item" href={profile} target="_blank" rel="noreferrer">
+                            <Icon name="external" />Steam profile
+                          </a>
+                        {/if}
+                        <hr />
+                      {/if}
+                      <button class="menu-item" onclick={() => open("kick", player)}>
+                        Kick...
+                      </button>
+                      <button class="menu-item danger" onclick={() => open("ban", player)}>
+                        Ban...
+                      </button>
+                    </div>
+                  {/if}
                 {/if}
               </td>
             </tr>
