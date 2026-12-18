@@ -57,12 +57,38 @@ yarn workspace @cs2-rcon/ui dev
 > **Note** — `yarn workspace @cs2-rcon/server start` runs the compiled output directly
 > and requires a prior `yarn build`. Use `yarn dev` for local development to avoid this.
 
+## Desktop app
+
+The desktop app is an Electron shell around the same server and interface. It starts the server on
+a free port, reachable from this computer only, and logs in automatically. Windows is the target
+platform; macOS works for development.
+
+```bash
+yarn dev:desktop    # hot reloads the interface, restart it after changing the backend
+yarn start:desktop  # runs the production build
+```
+
+The Electron binary is downloaded the first time you run one of these commands.
+
+### Windows installer
+
+CI builds the installer, installs it and starts the app for every pull request. The result is the
+`windows-installer` artifact of the "Desktop app" workflow.
+
+To prepare a release, push a tag such as `v2.1.0`: the installer gets this version and is attached
+to a draft GitHub release, which is published by hand.
+
+The installer is not signed, so Windows SmartScreen shows a warning the first time it runs.
+
+`yarn package:desktop` builds the app locally, for the current platform.
+
 ## Project structure
 
 ```
 cs2-rcon-console/
 ├── packages/
 │   ├── core/            # @cs2-rcon/core — RCON client, A2S queries, log receiver, parsers
+│   ├── desktop/         # @cs2-rcon/desktop — Electron app
 │   ├── server/          # @cs2-rcon/server — Fastify WebSocket server
 │   ├── shared/          # @cs2-rcon/shared — types shared by the backend and frontend
 │   └── ui/              # @cs2-rcon/ui — Vite + Svelte frontend
@@ -74,14 +100,12 @@ cs2-rcon-console/
 
 ## Configuration
 
-| Environment variable | Default     | Description                                                                       |
-| -------------------- | ----------- | --------------------------------------------------------------------------------- |
-| `AUTH_PASSWORD`      | _generated_ | Password required to use the console (8 characters or more)                       |
-| `HOST`               | `127.0.0.1` | Address to listen on. Use `0.0.0.0` to accept connections from other machines     |
-| `PORT`               | `3000`      | Web server port                                                                   |
-| `ALLOWED_ORIGINS`    | _none_      | Comma-separated extra origins, if the proxy does not forward the original host    |
-| `LOG_PORT`           | _disabled_  | UDP port receiving game server logs. Requires `LOG_ADDRESS`                       |
-| `LOG_ADDRESS`        | _disabled_  | Address of this machine as seen from the game server (IPv4, hostname or `[IPv6]`) |
+| Environment variable | Default     | Description                                                                    |
+| -------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `AUTH_PASSWORD`      | _generated_ | Password required to use the console (8 characters or more)                    |
+| `HOST`               | `127.0.0.1` | Address to listen on. Use `0.0.0.0` to accept connections from other machines  |
+| `PORT`               | `3000`      | Web server port                                                                |
+| `ALLOWED_ORIGINS`    | _none_      | Comma-separated extra origins, if the proxy does not forward the original host |
 
 When `AUTH_PASSWORD` is not set, a random password is generated and printed at every start.
 Set it during development to stay logged in across restarts:

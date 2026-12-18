@@ -1,5 +1,6 @@
 import type { ServerMessage } from "@cs2-rcon/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import desktopPackage from "../../../desktop/package.json";
 import { FakeWebSocket } from "../testing/fake-websocket";
 import { INACTIVITY_TIMEOUT_MS } from "./inactivity.svelte";
 import { RconSession } from "./rcon-session.svelte";
@@ -36,6 +37,10 @@ describe("RconSession", () => {
   const receive = (message: ServerMessage) => FakeWebSocket.last.receive(message);
   const sentTypes = () => FakeWebSocket.last.sent.map((message) => message.type);
   const lastLine = () => session.console.lines[session.console.lines.length - 1];
+
+  it("shows the version of the app", () => {
+    expect(session.console.lines[0].text).toBe(`CS2 Web RCON Console v${desktopPackage.version}`);
+  });
 
   it("connects to a server and remembers it", () => {
     session.connect("10.0.0.1", "27015", "pw");
@@ -117,7 +122,8 @@ describe("RconSession", () => {
     expect(sentTypes()).toHaveLength(sent);
   });
 
-  it("re-enables log streaming on the next connection", () => {
+  // DISABLED(live-logs)
+  it.skip("re-enables log streaming on the next connection", () => {
     receive(CONNECTED);
     session.toggleLogStreaming();
     receive({ type: "log_streaming", enabled: true, message: "" });

@@ -52,6 +52,7 @@
   <div class="console-toolbar">
     <div class="console-title">▸ Console Output</div>
     <div class="console-toolbar-actions">
+      <!-- DISABLED(live-logs)
       <button
         class={["btn btn-toolbar", { active: session.logStreaming }]}
         disabled={!session.connected}
@@ -60,6 +61,7 @@
       >
         {session.logStreaming ? "◉" : "○"} Live
       </button>
+      -->
       <button
         class={["btn btn-toolbar", { active: showTimestamps }]}
         title={showTimestamps ? "Hide timestamps" : "Show timestamps"}

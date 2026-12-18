@@ -4,16 +4,17 @@ import dns from "node:dns/promises";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebSocket from "@fastify/websocket";
-import { LogReceiver, RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
-import type { LogMessage } from "@cs2-rcon/core";
+import { RconClient, parseStats, parseStatus, queryA2SInfo } from "@cs2-rcon/core";
+import type { LogMessage, LogReceiver } from "@cs2-rcon/core";
 import type { ClientMessage, ServerInfo, ServerMessage } from "@cs2-rcon/shared";
 import { registerAuth, type AuthOptions } from "./auth.js";
 import { loadWebConfig } from "./config.js";
 
 export type { AuthConfig, AuthOptions } from "./auth.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
+const DEFAULT_UI_DIRECTORY = fileURLToPath(new URL("../../ui/dist", import.meta.url));
+// DISABLED(live-logs)
+// const LOG_PORT = process.env.LOG_PORT ? Number(process.env.LOG_PORT) : 0;
 
 /**
  * Strict IPv4: each octet validated to 0-255.
@@ -43,13 +44,23 @@ function isValidLogAddress(addr: string): boolean {
 const LOG_ADDRESS = (() => {
   const raw = process.env.LOG_ADDRESS || "";
   if (raw && !isValidLogAddress(raw)) {
-    console.error(
-      `[LOG] Invalid LOG_ADDRESS "${raw}" — must be a valid IPv4, hostname, or bracketed IPv6 (e.g. [::1]). Log streaming disabled.`,
-    );
+    // DISABLED(live-logs)
+    // console.error(
+    //   `[LOG] Invalid LOG_ADDRESS "${raw}" — must be a valid IPv4, hostname, or bracketed IPv6 (e.g. [::1]). Log streaming disabled.`,
+    // );
     return "";
   }
   return raw;
 })();
+
+/** The interface only loads its own files, and nothing may embed it. */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+].join("; ");
 
 /** Maximum size of a WebSocket message sent by the browser. */
 const MAX_MESSAGE_SIZE = 64 * 1024;
@@ -146,10 +157,16 @@ function logRefKey(host: string, port: number): string {
 
 export interface AppOptions extends AuthOptions {
   logReceiver?: LogReceiver;
+  /** Built frontend to serve. */
+  uiDirectory?: string;
 }
 
 /** Create and configure the Fastify app (without starting it). */
-export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
+export async function buildApp({
+  logReceiver,
+  uiDirectory = DEFAULT_UI_DIRECTORY,
+  ...authOptions
+}: AppOptions) {
   // X-Forwarded-* headers are only trusted from a reverse proxy on this machine
   const app = Fastify({ logger: false, trustProxy: "loopback" });
 
@@ -158,16 +175,14 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
       "x-frame-options": "DENY",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      "content-security-policy": CONTENT_SECURITY_POLICY,
     });
   });
 
   const { requireSession } = await registerAuth(app, authOptions);
 
   // Serve the built frontend
-  const uiDist = path.resolve(__dirname, "..", "..", "ui", "dist");
-  await app.register(fastifyStatic, {
-    root: uiDist,
-  });
+  await app.register(fastifyStatic, { root: uiDirectory });
 
   await app.register(fastifyWebSocket, { options: { maxPayload: MAX_MESSAGE_SIZE } });
 
@@ -421,8 +436,10 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
             return send(socket, {
               type: "log_streaming",
               enabled: false,
-              message:
-                "Log streaming is not configured on this server (set LOG_PORT and LOG_ADDRESS env vars)",
+              // DISABLED(live-logs)
+              // message:
+              //   "Log streaming is not configured on this server (set LOG_PORT and LOG_ADDRESS env vars)",
+              message: "Live logs are temporarily disabled in this version",
             });
           }
 
@@ -517,30 +534,43 @@ export async function buildApp({ logReceiver, ...authOptions }: AppOptions) {
   return app;
 }
 
-export interface StartOptions extends AuthOptions {
+export interface StartOptions extends Omit<AppOptions, "logReceiver"> {
   host: string;
   /** Use 0 to let the system pick a free port. */
   port: number;
 }
 
-/** Start the whole backend, including the UDP log receiver when configured. */
-export async function startServer({ host, port, ...authOptions }: StartOptions) {
-  let logReceiver: LogReceiver | undefined;
+/** Start the whole backend. */
+export async function startServer({ host, port, ...appOptions }: StartOptions) {
+  // DISABLED(live-logs): without a receiver, "enable_logs" answers that they are disabled
+  // let logReceiver: LogReceiver | undefined;
+  //
+  // if (LOG_PORT > 0 && LOG_ADDRESS) {
+  //   logReceiver = new LogReceiver();
+  //   await logReceiver.start(LOG_PORT);
+  //   console.log(`[LOG] UDP log receiver listening on port ${LOG_PORT} (address: ${LOG_ADDRESS})`);
+  // }
 
-  if (LOG_PORT > 0 && LOG_ADDRESS) {
-    logReceiver = new LogReceiver();
-    await logReceiver.start(LOG_PORT);
-    console.log(`[LOG] UDP log receiver listening on port ${LOG_PORT} (address: ${LOG_ADDRESS})`);
+  const app = await buildApp(appOptions);
+  // app.addHook("onClose", async () => logReceiver?.stop());
+  try {
+    const url = await app.listen({ host, port });
+    return { app, url };
+  } catch (err) {
+    // Release everything, so that the caller can try again
+    await app.close();
+    throw err;
   }
-
-  const app = await buildApp({ logReceiver, ...authOptions });
-  app.addHook("onClose", async () => logReceiver?.stop());
-  const url = await app.listen({ host, port });
-  return { app, url };
 }
 
 async function main(): Promise<void> {
   const config = loadWebConfig();
+  // DISABLED(live-logs): remove this warning when enabling them again
+  if (process.env.LOG_PORT || process.env.LOG_ADDRESS) {
+    console.warn(
+      "[LOG] Live logs are temporarily disabled in this version: LOG_PORT and LOG_ADDRESS are ignored",
+    );
+  }
   const { url } = await startServer({
     host: config.host,
     port: config.port,

@@ -41,7 +41,7 @@ export class RconSession {
   /** @param onSessionExpired Called when the server no longer accepts our login. */
   constructor(onSessionExpired: () => void) {
     this.#onSessionExpired = onSessionExpired;
-    this.console.add("CS2 Web RCON Console v2.0.0");
+    this.console.add(`CS2 Web RCON Console v${__APP_VERSION__}`);
     this.console.add("Enter server details and connect to begin.");
   }
 
@@ -155,7 +155,8 @@ export class RconSession {
         this.console.add(message.message, "info");
         this.inactivity.start();
         this.#scheduleRefresh();
-        if (storage.logStreaming) this.#send({ type: "enable_logs" });
+        // DISABLED(live-logs)
+        // if (storage.logStreaming) this.#send({ type: "enable_logs" });
         break;
       case "disconnected":
         this.#endSession();
