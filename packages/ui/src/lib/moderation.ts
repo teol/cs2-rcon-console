@@ -35,9 +35,15 @@ export function kickCommand(player: PlayerInfo, reason: string): string {
   return `kickid ${player.userid} ${quoted(reason.trim() || "Kicked by admin")}`;
 }
 
-/** Bans the SteamID, then removes the player, who would otherwise stay until leaving. */
+/**
+ * Bans the SteamID, or the userid when CS2 does not show it, then removes the
+ * player, who would otherwise stay until leaving.
+ */
 export function banCommands(player: PlayerInfo, minutes: number, reason: string): string[] {
   const whole = Math.max(0, Math.trunc(minutes));
   const message = `Banned ${formatBanDuration(whole)}${reason.trim() ? `: ${reason.trim()}` : ""}`;
-  return [`banid ${whole} ${player.steamId}`, `kickid ${player.userid} ${quoted(message)}`];
+  return [
+    `banid ${whole} ${player.steamId || player.userid}`,
+    `kickid ${player.userid} ${quoted(message)}`,
+  ];
 }

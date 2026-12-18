@@ -68,7 +68,9 @@
           {action === "kick" ? "Kick" : "Ban"}
           {player.name}
         </h2>
-        <p class="player mono">{player.steamId}, on the server for {player.connected}</p>
+        <p class="player mono">
+          {player.steamId ? `${player.steamId}, on` : "On"} the server for {player.connected}
+        </p>
       </div>
     </div>
 

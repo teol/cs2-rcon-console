@@ -16,7 +16,10 @@ export interface ServerInfo {
 export interface PlayerInfo {
   userid: number;
   name: string;
+  /** Empty when unknown: CS2 does not show it in `status`. */
   steamId: string;
+  bot: boolean;
+  /** Empty for bots. */
   connected: string;
   ping: number;
   loss: number;

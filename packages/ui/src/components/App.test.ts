@@ -12,7 +12,10 @@ const PLAYER = {
   ping: 45,
   loss: 0,
   state: "active",
+  bot: false,
 };
+const CS2_PLAYER = { ...PLAYER, userid: 12, name: "Ariel", steamId: "" };
+const BOT = { ...PLAYER, userid: 0, name: "Shaur", steamId: "", bot: true, connected: "" };
 
 describe("App", () => {
   beforeEach(async () => {
@@ -177,6 +180,27 @@ describe("App", () => {
       await type(minutes, "");
       await fireEvent.click(screen.getByRole("button", { name: "Ban for 1 hour" }));
       expect(commands()[0]).toBe("banid 60 STEAM_1:0:1");
+    });
+
+    it("bans by userid when the SteamID is unknown, as on CS2", async () => {
+      FakeWebSocket.last.receive({ type: "player_list", players: [CS2_PLAYER, BOT] });
+      await tick();
+      await fireEvent.click(screen.getByRole("button", { name: "Actions for Ariel" }));
+      expect(screen.queryByRole("button", { name: "Copy SteamID" })).toBeNull();
+      await fireEvent.click(screen.getByRole("button", { name: "Ban..." }));
+      expect(screen.getByRole("dialog").textContent).toContain("On the server for 04:23");
+      await fireEvent.click(screen.getByRole("button", { name: "Ban for 1 hour" }));
+      expect(commands()).toEqual(["banid 60 12", 'kickid 12 "Banned for 1 hour"']);
+    });
+
+    it("lists bots without actions, apart from the players", async () => {
+      FakeWebSocket.last.receive({ type: "player_list", players: [CS2_PLAYER, BOT] });
+      await tick();
+      const players = within(screen.getByRole("region", { name: "Players" }));
+      const row = players.getByText("Shaur").closest("tr")!;
+      expect(row.textContent).toContain("bot");
+      expect(row.querySelectorAll("button")).toHaveLength(0);
+      expect(players.getByText("1 of –, 1 bot")).toBeTruthy();
     });
 
     it("does nothing when a dialog is cancelled", async () => {

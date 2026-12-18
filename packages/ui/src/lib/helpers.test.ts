@@ -13,6 +13,7 @@ const PLAYER = {
   ping: 20,
   loss: 0,
   state: "active",
+  bot: false,
 };
 
 describe("library commands", () => {
@@ -45,6 +46,13 @@ describe("moderation", () => {
     expect(banCommands(PLAYER, 60.7, "cheating")).toEqual([
       "banid 60 [U:1:22202]",
       'kickid 7 "Banned for 1 hour: cheating"',
+    ]);
+  });
+
+  it("bans by userid when the SteamID is unknown, as on CS2", () => {
+    expect(banCommands({ ...PLAYER, steamId: "" }, 30, "")).toEqual([
+      "banid 30 7",
+      'kickid 7 "Banned for 30 minutes"',
     ]);
   });
 });
