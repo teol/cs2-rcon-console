@@ -11,7 +11,7 @@ Web-based RCON console for Counter-Strike 2 servers, inspired by [rcon.srcds.pro
 └─────────────┘                   └──────────────┘                    └─────────────┘
 ```
 
-- **Frontend** — Vite + Svelte 5 SPA with interactive console, quick commands, server history
+- **Frontend** — Vite + Svelte 5 SPA with interactive console, command library, server history
 - **Backend** — Fastify + `@fastify/websocket` acting as a TCP proxy
 - **RCON** — Pure TypeScript implementation of the [Source RCON protocol](https://developer.valvesoftware.com/wiki/Source_RCON_Protocol)
 
@@ -20,10 +20,13 @@ Browsers cannot open raw TCP connections. The Node.js backend bridges the browse
 ## Features
 
 - Connect to any CS2 server via RCON
-- Interactive console with command history (↑/↓ arrow keys)
-- Quick commands (match control, map changes, cvars)
-- Server history persisted in localStorage
-- Responsive UI
+- Interactive console with command history (↑/↓ arrow keys) and suggestions while typing
+- Searchable command library: match control, round settings, bots, map changes, with pinned
+  commands and your own multi-line commands
+- Confirmation before commands that end the match (map change, restart)
+- Player list with kick, ban (preset or custom duration), SteamID copy and Steam profile link
+- Server health: FPS and CPU history, adjustable refresh interval
+- Recent servers persisted in localStorage (passwords are never stored)
 - Automatic WebSocket reconnection
 
 ## Prerequisites

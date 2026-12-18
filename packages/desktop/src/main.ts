@@ -5,7 +5,7 @@ import { startBackend, type Backend } from "./backend.js";
 import { isAppUrl, isExternalWebUrl } from "./navigation.js";
 
 const APP_NAME = "CS2 RCON Console";
-const BACKGROUND_COLOR = "#0a0e14";
+const BACKGROUND_COLOR = "#3e4637";
 const SHUTDOWN_TIMEOUT_MS = 3_000;
 
 /** The packaged app embeds the built frontend, see `electron-builder.yml`. */

@@ -45,7 +45,7 @@
 </script>
 
 {#if !session}
-  <div class="login-screen">Connecting to the server...</div>
+  <p class="waiting" role="status">Reaching the RCON backend...</p>
 {:else if !session.authenticated}
   <Login method={session.method} onSuccess={() => setAuthenticated(true)} />
 {:else}
@@ -54,3 +54,10 @@
     onLogout={session.method === "password" ? handleLogout : undefined}
   />
 {/if}
+
+<style>
+  .waiting {
+    margin: auto;
+    color: var(--text-muted);
+  }
+</style>
