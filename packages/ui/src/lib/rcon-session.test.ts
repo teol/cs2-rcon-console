@@ -60,6 +60,30 @@ describe("RconSession", () => {
     expect(JSON.stringify(localStorage)).not.toContain("pw");
   });
 
+  it("reports why a connection failed, until the next attempt", () => {
+    session.connect("10.0.0.1", "27015", "pw");
+    expect(session.connecting).toBe(true);
+    receive({ type: "error", message: "Connection failed: refused" });
+    expect(session.connecting).toBe(false);
+    expect(session.connectError).toBe("Connection failed: refused");
+    expect(session.console.lines.filter((line) => line.type === "error")).toHaveLength(1);
+    session.connect("10.0.0.1", "27015", "pw");
+    expect(session.connectError).toBeNull();
+    receive(CONNECTED);
+    expect(session.connecting).toBe(false);
+    expect(session.address).toBe("10.0.0.1:27015");
+  });
+
+  it("remembers the name and map of a server", () => {
+    session.connect("10.0.0.1", "27015", "pw");
+    receive(CONNECTED);
+    receive({ type: "server_status", server: { hostname: "Scrims", map: "de_nuke", cpu: 12 } });
+    expect(session.cpuHistory).toEqual([12]);
+    expect(session.statusUpdatedAt).not.toBeNull();
+    session.connect("10.0.0.1", "27015", "pw");
+    expect(new RconSession(() => {}).servers[0]).toMatchObject({ name: "Scrims", map: "de_nuke" });
+  });
+
   it("requires a host and a password", () => {
     session.connect("", "27015", "pw");
     session.connect("10.0.0.1", "27015", "");
@@ -143,8 +167,10 @@ describe("RconSession", () => {
 
   it("reconnects to the backend with an increasing delay", async () => {
     receive(CONNECTED);
+    expect(session.backendConnected).toBe(true);
     FakeWebSocket.last.close();
     expect(session.connected).toBe(false);
+    expect(session.backendConnected).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(FakeWebSocket.instances).toHaveLength(2);
     FakeWebSocket.last.close();

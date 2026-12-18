@@ -1,68 +1,62 @@
 <script lang="ts">
   interface Props {
     data: number[];
-    label: string;
+    /** A CSS color, such as `var(--info)`. */
     color: string;
     width?: number;
     height?: number;
   }
 
-  let { data, label, color, width = 140, height = 36 }: Props = $props();
+  let { data, color, width = 160, height = 28 }: Props = $props();
 
   const PADDING = 2;
-  const gradientId = $props.id();
 
-  const points = $derived.by(() => {
+  const line = $derived.by(() => {
     const min = Math.min(...data);
     const range = Math.max(...data) - min || 1;
-    return data.map((value, i) => ({
-      x: PADDING + (i / (data.length - 1)) * (width - PADDING * 2),
-      y: height - PADDING - ((value - min) / range) * (height - PADDING * 2),
-    }));
+    return data
+      .map((value, i) => {
+        const x = PADDING + (i / (data.length - 1)) * (width - PADDING * 2);
+        const y = height - PADDING - ((value - min) / range) * (height - PADDING * 2);
+        return `${x},${y}`;
+      })
+      .join(" ");
   });
-  const line = $derived(points.map(({ x, y }) => `${x},${y}`).join(" "));
 </script>
 
-<div class="sparkline-container">
-  <span class="sparkline-label">{label}</span>
-  {#if data.length < 2}
-    <svg {width} {height} class="sparkline-svg">
-      <text
-        x={width / 2}
-        y={height / 2 + 4}
-        text-anchor="middle"
-        fill="var(--text-muted)"
-        font-size="9"
-      >
-        waiting...
-      </text>
-    </svg>
+<svg
+  {width}
+  {height}
+  viewBox={`0 0 ${width} ${height}`}
+  class="sparkline"
+  style:color
+  aria-hidden="true"
+>
+  {#if data.length >= 2}
+    <polyline
+      points={line}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
   {:else}
-    {@const value = data[data.length - 1]}
-    {@const last = points[points.length - 1]}
-    <svg {width} {height} class="sparkline-svg">
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color={color} stop-opacity="0.3" />
-          <stop offset="100%" stop-color={color} stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <path
-        d={`M ${PADDING},${height} L ${line} L ${width - PADDING},${height} Z`}
-        fill={`url(#${gradientId})`}
-      />
-      <polyline
-        points={line}
-        fill="none"
-        stroke={color}
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-      <circle cx={last.x} cy={last.y} r="2.5" fill={color} />
-    </svg>
-    <span class="sparkline-value" style:color>
-      {Number.isInteger(value) ? value : value.toFixed(1)}
-    </span>
+    <line
+      x1={PADDING}
+      x2={width - PADDING}
+      y1={height / 2}
+      y2={height / 2}
+      stroke="var(--raised)"
+      stroke-dasharray="3 4"
+    />
   {/if}
-</div>
+</svg>
+
+<style>
+  .sparkline {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+</style>

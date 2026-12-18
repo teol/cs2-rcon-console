@@ -42,7 +42,7 @@ describe("AuthGate", () => {
 
   it("offers neither login nor logout in the desktop app", async () => {
     setup({ authenticated: true, method: "token" });
-    await screen.findByText("Disconnected");
+    await screen.findByText("Not connected");
     expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
   });
 });

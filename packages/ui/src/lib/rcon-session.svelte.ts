@@ -15,11 +15,22 @@ const MAX_RECONNECT_DELAY_MS = 30_000;
  * relays to a game server. `connected` refers to the game server.
  */
 export class RconSession {
+  /** Whether our backend is reachable. */
+  backendConnected = $state(false);
   connected = $state(false);
+  /** A connection to a game server was asked for and has not answered yet. */
+  connecting = $state(false);
+  /** Why the last connection attempt failed, until the next one. */
+  connectError = $state<string | null>(null);
+  /** The game server, as `host:port`. */
+  address = $state<string | null>(null);
   logStreaming = $state(false);
   status = $state.raw<Partial<ServerInfo> | null>(null);
   players = $state.raw<PlayerInfo[]>([]);
+  /** When the status was last received, as a Date.now() value. */
+  statusUpdatedAt = $state<number | null>(null);
   fpsHistory = $state.raw<number[]>([]);
+  cpuHistory = $state.raw<number[]>([]);
   playerCountHistory = $state.raw<number[]>([]);
   refreshInterval = $state(storage.refreshInterval);
   servers = $state.raw(storage.servers);
@@ -42,7 +53,7 @@ export class RconSession {
   constructor(onSessionExpired: () => void) {
     this.#onSessionExpired = onSessionExpired;
     this.console.add(`CS2 Web RCON Console v${__APP_VERSION__}`);
-    this.console.add("Enter server details and connect to begin.");
+    this.console.add("Choose a server to connect to.");
   }
 
   /** Connect to the backend, and reconnect whenever the connection is lost. */
@@ -52,6 +63,7 @@ export class RconSession {
     this.#socket = socket;
 
     socket.onopen = () => {
+      this.backendConnected = true;
       this.#reconnectDelay = MIN_RECONNECT_DELAY_MS;
       this.console.add("WebSocket connected to backend.");
     };
@@ -69,6 +81,7 @@ export class RconSession {
 
     socket.onclose = () => {
       if (this.#socket !== socket) return;
+      this.backendConnected = false;
       this.#endSession();
       const seconds = this.#reconnectDelay / 1000;
       this.console.add(`WebSocket connection lost. Reconnecting in ${seconds}s...`, "error");
@@ -86,21 +99,33 @@ export class RconSession {
   }
 
   connect(host: string, port: string, password: string): void {
-    if (!host) return this.console.add("Please enter a server host/IP.", "error");
-    if (!password) return this.console.add("Please enter the RCON password.", "error");
+    if (!host) return this.#failConnection("Enter the address of the server.");
+    if (!password) return this.#failConnection("Enter the RCON password.");
 
     this.console.add(`Connecting to ${host}:${port}...`);
-    if (!this.#send({ type: "connect", host, port, password })) return;
+    if (!this.#send({ type: "connect", host, port, password })) {
+      this.connectError = "The RCON backend cannot be reached. It reconnects on its own.";
+      return;
+    }
+    this.connecting = true;
+    this.connectError = null;
 
     const key = `${host}:${port}`;
+    this.address = key;
+    const previous = this.servers.find((server) => server.key === key);
     this.#saveServers([
-      { key, host, port, date: Date.now() },
+      { ...previous, key, host, port, date: Date.now() },
       ...this.servers.filter((server) => server.key !== key),
     ]);
   }
 
   disconnect(): void {
     this.#send({ type: "disconnect" });
+  }
+
+  /** Run several commands in order, as a command of the library does. */
+  executeAll(commands: string[]): void {
+    for (const command of commands) this.execute(command);
   }
 
   execute(command: string): void {
@@ -152,6 +177,8 @@ export class RconSession {
     switch (message.type) {
       case "connected":
         this.connected = true;
+        this.connecting = false;
+        this.connectError = null;
         this.console.add(message.message, "info");
         this.inactivity.start();
         this.#scheduleRefresh();
@@ -167,15 +194,19 @@ export class RconSession {
         if (message.body.trim()) this.console.add(message.body, "response");
         break;
       case "error":
-        this.console.add(message.message, "error");
+        if (this.connecting) this.#failConnection(message.message);
+        else this.console.add(message.message, "error");
         break;
       case "server_status": {
-        const { fps, players } = message.server;
+        const { fps, cpu, players, hostname, map } = message.server;
         this.status = message.server;
+        this.statusUpdatedAt = Date.now();
         if (fps !== undefined) this.fpsHistory = appendPoint(this.fpsHistory, fps);
+        if (cpu !== undefined) this.cpuHistory = appendPoint(this.cpuHistory, cpu);
         if (players !== undefined) {
           this.playerCountHistory = appendPoint(this.playerCountHistory, players);
         }
+        this.#rememberServerDetails(hostname, map);
         break;
       }
       case "player_list":
@@ -196,10 +227,13 @@ export class RconSession {
     clearInterval(this.#refreshTimer);
     this.inactivity.stop();
     this.connected = false;
+    this.connecting = false;
     this.logStreaming = false;
     this.status = null;
+    this.statusUpdatedAt = null;
     this.players = [];
     this.fpsHistory = [];
+    this.cpuHistory = [];
     this.playerCountHistory = [];
   }
 
@@ -208,6 +242,26 @@ export class RconSession {
     if (this.refreshInterval <= 0) return;
     this.refresh();
     this.#refreshTimer = setInterval(this.refresh, this.refreshInterval * 1000);
+  }
+
+  #failConnection(reason: string): void {
+    this.connecting = false;
+    this.connectError = reason;
+    this.console.add(reason, "error");
+  }
+
+  /** Lets the list of servers show their name and map before connecting. */
+  #rememberServerDetails(name: string | undefined, map: string | undefined): void {
+    const saved = this.servers.find((server) => server.key === this.address);
+    if (!saved || (!name && !map)) return;
+    if (saved.name === (name || saved.name) && saved.map === (map || saved.map)) return;
+    this.#saveServers(
+      this.servers.map((server) =>
+        server === saved
+          ? { ...server, name: name || server.name, map: map || server.map }
+          : server,
+      ),
+    );
   }
 
   #saveServers(servers: typeof this.servers): void {

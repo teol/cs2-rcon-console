@@ -25,26 +25,63 @@
   }
 </script>
 
-<div class="login-screen">
-  <form class="login-card" onsubmit={handleSubmit}>
-    <div class="logo">CS2 RCON <span>Console</span></div>
-    {#if method === "token"}
-      <p>This session has expired. Restart the application.</p>
-    {:else}
-      <div class="input-group">
-        <label for="accessPassword">Access password</label>
+<main class="login">
+  <h1 class="title">CS2 RCON Console</h1>
+  {#if method === "token"}
+    <p class="muted">This session has expired. Restart the application.</p>
+  {:else}
+    <p class="muted">Enter the access password set on the server running this console.</p>
+    <form class="form" onsubmit={handleSubmit}>
+      <label class="label" for="accessPassword">Access password</label>
+      <div class="row">
         <input
           id="accessPassword"
+          class="field"
           type="password"
           autocomplete="current-password"
+          aria-invalid={error !== null}
+          aria-describedby={error ? "loginError" : undefined}
           bind:value={password}
           bind:this={input}
         />
+        <button class="btn btn-primary btn-large" type="submit" disabled={pending || !password}>
+          Log in
+        </button>
       </div>
       {#if error}
-        <p class="login-error" role="alert">{error}</p>
+        <p id="loginError" class="error-text" role="alert">{error}</p>
       {/if}
-      <button class="btn btn-connect" type="submit" disabled={pending || !password}>Log in</button>
-    {/if}
-  </form>
-</div>
+    </form>
+  {/if}
+</main>
+
+<style>
+  .login {
+    width: 100%;
+    max-width: 460px;
+    margin: auto;
+    padding: 24px;
+  }
+
+  .title {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .muted {
+    margin: 6px 0 24px;
+  }
+
+  .row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .row .field {
+    height: 40px;
+  }
+
+  .error-text {
+    margin-top: 8px;
+  }
+</style>
